@@ -1,94 +1,67 @@
-# Lộ trình thực hiện đề tài 106 — đếm người thời gian thực qua webcam
+# Lộ trình phát triển — hệ thống đếm người cho nhà hàng
 
 ## Mục tiêu
 
-Xây dựng ứng dụng giám sát sức chứa phòng từ webcam bằng YOLOv8. Chương trình hiển thị khung hình, bounding box, số người hiện diện và cảnh báo sức chứa; đồng thời cho phép lưu và xem lại các phiên giám sát.
+Chuyển ứng dụng YOLOv8 hiện tại thành dashboard web theo dõi số người và sức chứa nhà hàng, sau đó bổ sung đếm lượt vào/ra ẩn danh và tích hợp chương trình khách hàng thân thiết. Tách rõ ba khái niệm:
 
-Số đếm là ước lượng người nhìn thấy trong từng frame, không phải số người duy nhất hay lượt vào/ra. Hệ thống lưu số đếm đã làm mượt theo mẫu thời gian, không lưu hình ảnh hoặc thông tin định danh.
+- **Số người hiện diện:** số người nhìn thấy trong một khung hình; bản hiện tại có thể đếm cả nhân viên.
+- **Lượt khách:** số lượt vào/ra qua cửa trong một khoảng thời gian; cần tracking và vùng/vạch đếm, không thể suy ra bằng cách cộng số đếm của các frame.
+- **Khách quen:** khách có mã thành viên/định danh tự nguyện được nối giữa các lần ghé; tracking ID tạm thời không cung cấp khả năng này.
 
-## Thiết bị và công nghệ
+## Nền tảng hiện có
 
-- Python 3.10 hoặc 3.11
-- VS Code
-- Git và GitHub
-- OpenCV
-- Ultralytics YOLOv8
-- Webcam máy tính hoặc camera được Windows nhận diện như webcam
-- iPhone có thể dùng sau nếu muốn thay webcam máy tính, nhưng đây không phải mục tiêu bắt buộc của giai đoạn hiện tại
+- Python 3.10/3.11, OpenCV, Ultralytics YOLOv8, SQLite.
+- Nhận diện `person`, hiển thị bounding box và số người.
+- Làm mượt số đếm, trạng thái sức chứa và cảnh báo.
+- Ghi phiên thủ công hoặc theo lịch tuần, xem lịch sử, xuất CSV.
+- Giao diện OpenCV tiếp tục được giữ làm lựa chọn ổn định trong khi chuyển dần sang web.
 
-## Giai đoạn 1 — Khởi tạo repo và môi trường
+## Giai đoạn 1 — Dashboard web trực tiếp (đã triển khai)
 
-1. Tạo repository và đặt tên rõ ràng như `yolov8-human-counter`.
-2. Khởi tạo Git:
+- FastAPI phục vụ giao diện web trên `127.0.0.1`; camera được mở một lần trong tiến trình Python.
+- Cung cấp luồng hình MJPEG, số người, FPS, trạng thái sức chứa và nút tạm dừng/tiếp tục.
+- Giữ OpenCV làm giao diện mặc định; chọn web bằng `python main.py --interface web`.
+- Bản web chưa có quản lý phiên, lịch, lịch sử, CSV hoặc nhận diện/ID khách.
 
-   ```powershell
-   git init
-   git branch -M main
-   ```
+**Điều kiện hoàn thành:** endpoint và worker camera được kiểm thử bằng camera giả; kiểm tra thực tế luồng camera trên máy trước khi demo.
 
-3. Tạo `.gitignore` để loại trừ `.venv`, `__pycache__`, file mô hình `.pt` và các output tạm.
-4. Tạo môi trường ảo và cài dependencies:
+## Giai đoạn 2 — Chuyển chức năng quản lý sang web (đã triển khai)
 
-   ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
+1. Thêm API và giao diện bắt đầu/kết thúc phiên thủ công.
+2. Thêm tạo, chỉnh sửa, bật/tắt và xóa lịch tuần; dùng chung quy tắc kiểm tra lịch hiện có.
+3. Ghi mẫu số người vào SQLite trong worker webcam; tự đóng phiên khi lịch kết thúc hoặc ứng dụng dừng, đồng thời cho phép kết thúc sớm một ca theo lịch.
+4. Thêm lịch sử tối đa 20 phiên gần nhất và endpoint tải CSV toàn bộ phiên.
+5. Dùng chung một luồng webcam trong ứng dụng web; không chạy đồng thời hai giao diện với cùng camera.
 
-## Giai đoạn 2 — Cấu trúc thư mục
+**Kiểm thử:** API phiên/lịch/CSV và monitor được kiểm thử bằng SQLite tạm, webcam giả; dữ liệu tiếp tục dùng schema SQLite đang có.
 
-```text
-AI-Human-Detected/
-├── ai_human_detected/
-│   ├── __init__.py
-│   ├── app.py
-│   ├── detector.py
-│   └── camera.py         # có thể thêm nếu cần tách logic camera
-├── tests/
-│   └── test_detector.py
-├── .gitignore
-├── README.md
-├── ROADMAP.md
-├── main.py
-├── requirements.txt
-└── outputs/              # tùy chọn, lưu ảnh chụp hoặc video demo
-```
+## Giai đoạn 3 — Đếm lượt qua cửa ẩn danh (nguyên mẫu đã triển khai)
 
-Chỉ cần một module chính cho detector và một entrypoint `main.py`. Không tạo không gian phức tạp không cần thiết trong giai đoạn đầu.
+1. **Đã triển khai trên web:** tracking ID tạm thời cho từng người, hiển thị ID trên luồng camera và danh sách ID đang thấy.
+2. **Đã triển khai trên web:** vẽ hai đầu vạch và chọn một điểm phía trong để xác định hướng vào/ra; cấu hình được lưu trong SQLite.
+3. **Đã triển khai:** chỉ ghi crossing khi có phiên đang chạy; lưu lượt vào/ra vào phiên, lịch sử và CSV. Vạch bị khóa trong phiên để giữ cách tính nhất quán.
+4. **Giảm nhiễu cơ bản:** dùng điểm chân, vùng chết hai bên vạch và xác nhận vị trí qua hai khung hình liên tiếp; trạng thái track hết hạn sau khi mất dấu.
+5. Cần đo sai số thực tế ở góc cửa nhà hàng; người quay đầu, che khuất và nhiều người đi sát nhau vẫn có thể gây đếm thiếu/thừa.
+6. Đánh giá riêng sai số đếm hiện diện, lượt vào/ra và ID bị đổi/lặp; không coi lượt qua vạch là khách duy nhất.
 
-## Giai đoạn 3 — Xây dựng detector webcam
+ID chỉ có hiệu lực trong phiên; không dùng để nhận ra một người ở lần ghé sau.
 
-1. Dùng OpenCV mở webcam bằng `cv2.VideoCapture(camera_index)`.
-2. Chạy YOLO trên từng frame.
-3. Chỉ giữ lớp `person` bằng `classes=[0]`.
-4. Vẽ bounding box và hiển thị `People: <số lượng>` trên frame.
-5. Dừng vòng lặp khi nhấn `q`.
-6. Giải phóng camera và đóng cửa sổ khi kết thúc.
+## Giai đoạn 4 — Khuyến mãi khách mới và khách quay lại
 
-Điều kiện thành công: frame hiển thị liên tục, không treo camera, và số người thay đổi theo từng khung hình theo đúng thực tế.
+Ưu tiên QR/thẻ/mã thành viên tự nguyện hoặc tích hợp POS:
 
-## Giai đoạn 4 — Giao diện và cảnh báo sức chứa
+1. Khách chủ động quét mã hoặc cung cấp mã thành viên.
+2. Liên kết lượt ghé với hồ sơ thành viên theo chính sách rõ ràng; khách không tham gia vẫn được phục vụ bình thường.
+3. Áp dụng luật khuyến mãi minh bạch dựa trên số lần ghé hoặc giao dịch, không dựa trên cảm xúc hay thuộc tính suy đoán từ khuôn mặt.
+4. Cho phép xem, sửa, rút đồng ý và xóa dữ liệu theo quy trình được xác định.
 
-1. Hiển thị số người hiện tại, FPS và trạng thái sức chứa.
-2. Làm mượt số đếm và ổn định chuyển trạng thái cảnh báo.
-3. Cho phép cấu hình giới hạn sức chứa và lưu thiết lập.
+## Giai đoạn 5 — Đánh giá, bảo mật và hoàn thiện
 
-## Giai đoạn 5 — Lịch tuần, lưu phiên và báo cáo
+- Đo độ chính xác/FPS trong các góc nhìn, điều kiện sáng, mật độ và mức che khuất thực tế.
+- Rà soát quyền camera, xác thực người dùng, giới hạn truy cập mạng, sao lưu và thời hạn lưu dữ liệu.
+- Công khai thông báo tại khu vực có camera; rà soát quy định bảo vệ dữ liệu cá nhân hiện hành trước khi dùng thực tế.
+- Hoàn thiện sơ đồ Use Case, ERD, CRUD, tuần tự và báo cáo đúng phạm vi đã chạy.
 
-1. Người dùng bắt đầu/kết thúc phiên thủ công hoặc cấu hình lịch lặp theo các ngày trong tuần.
-2. Tự bắt đầu/kết thúc phiên theo lịch khi ứng dụng và camera đang hoạt động.
-3. Lưu mẫu số người đã làm mượt mỗi giây vào SQLite; không lưu ảnh.
-4. Xem lại năm phiên gần nhất và xuất báo cáo tổng hợp CSV.
-5. Thời lượng trạng thái được ước lượng từ các mẫu quan sát; thời gian tạm dừng không được ghi mẫu.
+## Nhận diện khuôn mặt — chỉ xem xét như nguyên mẫu riêng
 
-## Giai đoạn 6 — Đánh giá, hoàn thiện và báo cáo
-
-1. Đo sai số đếm và FPS trong các cảnh ít người, đông người, che khuất và ánh sáng yếu.
-2. Ghi rõ dữ liệu thử nghiệm, giới hạn và điều kiện camera; không suy diễn độ chính xác khi chưa đo.
-3. Hoàn thiện sơ đồ Use Case, ERD, CRUD và sơ đồ tuần tự theo chức năng đã triển khai.
-4. Viết báo cáo, chuẩn bị video demo và cập nhật tài liệu.
-
-## Hướng phát triển tùy chọn
-
-Lọc báo cáo theo ngày/tuần/tháng, quản lý nhiều phòng/camera, tích hợp camera iPhone hoặc đếm lượt qua vạch chỉ nên thực hiện nếu nằm trong phạm vi đồ án.
+Không nên dùng nhận diện khuôn mặt để mặc định phân loại khách mới/quen trong bản đầu. Đây là dữ liệu sinh trắc học, có thể nhận nhầm và cần cơ chế đồng ý, rút đồng ý, xóa dữ liệu, giới hạn lưu trữ và rà soát pháp lý riêng. Nếu vẫn nghiên cứu, chỉ làm với người tham gia tự nguyện và chưa dùng kết quả để quyết định ưu đãi thật. Phải kiểm tra license của **cả mã nguồn lẫn trọng số mô hình** trước khi triển khai thương mại.
