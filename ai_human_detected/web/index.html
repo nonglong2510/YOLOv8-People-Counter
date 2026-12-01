@@ -1,0 +1,1485 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Giám sát trực tiếp | Restaurant Monitor</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #172033;
+        background: #f5f7fb;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        --ink: #172033;
+        --muted: #64748b;
+        --line: #e4e9f1;
+        --surface: #ffffff;
+        --green: #087c70;
+        --green-dark: #06665d;
+        --green-soft: #e8f7f3;
+        --amber: #a45b08;
+        --amber-soft: #fff4df;
+        --red: #b42318;
+        --red-soft: #fff0ef;
+        --shadow: 0 8px 26px rgb(26 39 61 / 5%);
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; }
+      button { font: inherit; }
+      .app-shell { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+
+      .sidebar {
+        position: sticky;
+        top: 0;
+        display: flex;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 22px 14px 16px;
+        background: var(--surface);
+        border-right: 1px solid var(--line);
+      }
+
+      .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; }
+      .brand-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border-radius: 12px;
+        color: white;
+        background: var(--green);
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .brand-name { font-size: 14px; font-weight: 750; letter-spacing: -.02em; }
+      .brand-caption { margin-top: 2px; color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+      .branch {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fafbfd;
+        color: #344054;
+        font-size: 12px;
+      }
+      .nav-label { margin: 0 10px 7px; color: #8a94a6; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+      .nav { display: grid; gap: 5px; }
+      .nav-item {
+        display: flex;
+        min-height: 40px;
+        align-items: center;
+        gap: 11px;
+        padding: 0 11px;
+        border-radius: 9px;
+        color: #475467;
+        font-size: 13px;
+        text-decoration: none;
+      }
+      .nav-item svg { width: 17px; height: 17px; flex: 0 0 auto; }
+      .nav-item.active { color: white; background: var(--green); font-weight: 650; }
+      .nav-item.upcoming { color: #697586; }
+      .nav-item.upcoming:hover { background: #f7f8fb; }
+      .nav-item[aria-disabled="true"] { cursor: default; }
+      .soon {
+        margin-left: auto;
+        padding: 3px 6px;
+        border-radius: 999px;
+        background: #f0f2f6;
+        color: #667085;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      .sidebar-note {
+        margin-top: auto;
+        padding: 12px;
+        border: 1px solid #d5eee8;
+        border-radius: 11px;
+        background: #f0faf7;
+        color: #28645a;
+        font-size: 11px;
+        line-height: 1.5;
+      }
+      .sidebar-note strong { display: block; margin-bottom: 4px; font-size: 11px; }
+
+      .main-area { min-width: 0; padding: 0 30px 32px; }
+      .topbar {
+        display: flex;
+        min-height: 70px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .location { display: flex; align-items: center; gap: 9px; color: #475467; font-size: 12px; }
+      .location svg { width: 17px; height: 17px; color: var(--green); }
+      .topbar-right { display: flex; align-items: center; gap: 9px; }
+      .local-badge, .connection-badge, .fps-badge {
+        display: inline-flex;
+        min-height: 30px;
+        align-items: center;
+        gap: 7px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: white;
+        color: #475467;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .local-badge { background: #f0faf7; border-color: #d7eee8; color: #28645a; }
+      .connection-badge::before, .status-pill::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+      }
+      .connection-badge.connected { color: #087c57; background: #effaf5; border-color: #d4efdf; }
+      .connection-badge.paused { color: #9a5b08; background: var(--amber-soft); border-color: #f2dfb6; }
+      .connection-badge.disconnected { color: #b42318; background: var(--red-soft); border-color: #f3d4d1; }
+
+      .page-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 18px;
+        margin: 25px 0 18px;
+      }
+      .eyebrow { margin-bottom: 6px; color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+      h1 { margin: 0; font-size: clamp(22px, 2.2vw, 29px); letter-spacing: -.04em; line-height: 1.15; }
+      .subtitle { max-width: 620px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      .page-meta { display: flex; align-items: center; gap: 8px; }
+      .meta-chip { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #475467; font-size: 11px; }
+
+      .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(275px, .9fr); align-items: start; gap: 18px; }
+      .primary-column, .summary-column { display: grid; gap: 16px; min-width: 0; }
+      .card { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+      .camera-card { overflow: hidden; }
+      .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 13px; }
+      .card-title { margin: 0; font-size: 14px; font-weight: 700; }
+      .card-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+      .status-pill { display: inline-flex; align-items: center; gap: 7px; color: #087c57; font-size: 11px; font-weight: 650; white-space: nowrap; }
+      .status-pill.paused { color: var(--amber); }
+      .status-pill.disconnected { color: var(--red); }
+
+      .video-stage {
+        position: relative;
+        display: grid;
+        min-height: 280px;
+        aspect-ratio: 16 / 9;
+        place-items: center;
+        overflow: hidden;
+        background: #121b2a;
+      }
+      .video-feed { display: block; width: 100%; height: 100%; object-fit: contain; }
+      .video-feed[hidden] { display: none; }
+      .counting-line-overlay { position: absolute; z-index: 2; overflow: visible; pointer-events: none; }
+      .counting-line-overlay.configuring { cursor: crosshair; pointer-events: auto; }
+      .counting-line { stroke: #fbbf24; stroke-width: 6; stroke-linecap: round; }
+      .counting-line-point { fill: #fff; stroke: #f59e0b; stroke-width: 5; }
+      .inside-point { fill: #34d399; stroke: #fff; stroke-width: 4; }
+      .inside-direction { stroke: #34d399; stroke-width: 5; marker-end: url(#inside-arrow); }
+      .video-placeholder {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 10px;
+        padding: 22px;
+        color: #e5eaf2;
+        text-align: center;
+      }
+      .video-placeholder[hidden] { display: none; }
+      .placeholder-icon { margin: auto; color: #9ba9bd; }
+      .placeholder-title { font-size: 15px; font-weight: 700; }
+      .placeholder-detail { max-width: 360px; color: #aeb9ca; font-size: 12px; line-height: 1.5; }
+      .video-overlay {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border: 1px solid rgb(255 255 255 / 15%);
+        border-radius: 8px;
+        background: rgb(17 24 39 / 72%);
+        color: white;
+        font-size: 10px;
+        backdrop-filter: blur(8px);
+      }
+      .video-overlay .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #36d399; }
+      .video-overlay.paused .live-dot { background: #f6bd4b; }
+      .video-overlay.disconnected .live-dot { background: #fb7185; }
+      .video-overlay[hidden] { display: none; }
+      .camera-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; }
+      .button-group { display: flex; flex-wrap: wrap; gap: 8px; }
+      .button {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 13px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 650;
+        transition: background .15s ease, border-color .15s ease;
+      }
+      .button[hidden] { display: none; }
+      .button svg { width: 15px; height: 15px; }
+      .button-primary { background: var(--green); color: white; }
+      .button-primary:hover:not(:disabled) { background: var(--green-dark); }
+      .button-secondary { border-color: var(--line); background: white; color: #344054; }
+      .button-secondary:hover:not(:disabled) { background: #f8fafc; }
+      .button:disabled { cursor: not-allowed; opacity: .48; }
+      .operational-state { color: var(--muted); font-size: 11px; text-align: right; }
+
+      .metric-card { padding: 17px; }
+      .metric-label { display: flex; align-items: center; gap: 8px; color: #475467; font-size: 12px; font-weight: 650; }
+      .metric-label svg { width: 17px; height: 17px; color: var(--green); }
+      .metric-value-row { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 10px; }
+      .metric-value { font-size: clamp(34px, 4vw, 44px); font-weight: 750; letter-spacing: -.06em; line-height: 1; }
+      .metric-unit { color: var(--muted); font-size: 13px; }
+      .metric-divider { height: 1px; margin: 12px 0; background: var(--line); }
+      .detail-row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      .detail-row strong { color: #344054; font-weight: 650; text-align: right; }
+      .detail-row strong.track-ids { max-width: 62%; overflow-wrap: anywhere; }
+      .flow-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+      .flow-count { padding: 12px; border-radius: 9px; background: #f7f8fc; }
+      .flow-count span { display: block; color: var(--muted); font-size: 10px; }
+      .flow-count strong { display: block; margin-top: 4px; font-size: 24px; }
+      .counting-line-panel { display: grid; gap: 8px; padding: 12px 16px 15px; border-top: 1px solid var(--line); }
+      .counting-line-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .counting-line-help { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      .capacity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+      .capacity-ratio { color: #475467; font-size: 11px; font-weight: 650; }
+      .capacity-percent-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .capacity-percent { font-size: 28px; font-weight: 750; letter-spacing: -.04em; }
+      .capacity-track { height: 9px; overflow: hidden; border-radius: 999px; background: #e9edf4; }
+      .capacity-fill { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s ease, background .25s ease; }
+      .capacity-fill.near { background: #e99a20; }
+      .capacity-fill.full, .capacity-fill.over { background: #d92d20; }
+      .capacity-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 999px; background: var(--green-soft); color: var(--green-dark); font-size: 10px; font-weight: 700; white-space: nowrap; }
+      .capacity-status.near { background: var(--amber-soft); color: var(--amber); }
+      .capacity-status.full, .capacity-status.over { background: var(--red-soft); color: var(--red); }
+      .capacity-status.disconnected { background: var(--red-soft); color: var(--red); }
+      .capacity-rules { display: grid; gap: 6px; margin: 14px 0 0; padding: 11px 12px; border-radius: 9px; background: #f7f8fc; color: #667085; font-size: 10px; line-height: 1.4; }
+      .capacity-rules span { display: flex; align-items: flex-start; gap: 7px; }
+      .rule-dot { width: 6px; height: 6px; flex: 0 0 auto; margin-top: 4px; border-radius: 50%; background: #12a875; }
+      .rule-dot.near { background: #e99a20; }
+      .rule-dot.full, .rule-dot.over { background: #d92d20; }
+      .system-card { padding: 15px 17px; }
+      .system-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 12px; font-weight: 700; }
+      .system-heading svg { width: 16px; height: 16px; color: var(--green); }
+      .system-indicator { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: #98a2b3; }
+      .system-indicator.connected { background: #12a875; }
+      .system-indicator.paused { background: #e99a20; }
+      .system-indicator.disconnected { background: #d92d20; }
+      .notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 14px 16px;
+        border: 1px solid #dceee9;
+        border-radius: 12px;
+        background: #f0faf7;
+        color: #38665f;
+        font-size: 11px;
+        line-height: 1.55;
+      }
+      .notice svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--green); }
+      .notice strong { display: block; margin-bottom: 3px; color: #24574e; font-size: 12px; }
+      .toast {
+        position: fixed;
+        right: 22px;
+        bottom: 20px;
+        z-index: 3;
+        max-width: min(420px, calc(100vw - 32px));
+        padding: 11px 14px;
+        border: 1px solid #f3d4d1;
+        border-radius: 10px;
+        background: white;
+        box-shadow: var(--shadow);
+        color: var(--red);
+        font-size: 12px;
+      }
+      .toast[hidden] { display: none; }
+      .view-panel[hidden] { display: none; }
+      .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .table-card { overflow: hidden; }
+      .table-scroll { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; text-align: left; }
+      th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 11px; white-space: nowrap; }
+      th { background: #f8f9fc; color: #667085; font-size: 10px; font-weight: 700; }
+      td { color: #344054; }
+      tbody tr:last-child td { border-bottom: 0; }
+      .empty-row { padding: 28px 16px; color: var(--muted); text-align: center; white-space: normal; }
+      .session-state { display: inline-flex; align-items: center; gap: 6px; color: #087c57; font-weight: 650; }
+      .session-state::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+      .session-state.scheduled { color: var(--amber); }
+      .schedule-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, .8fr); gap: 18px; align-items: start; }
+      .schedule-list { display: grid; gap: 10px; padding: 14px; }
+      .schedule-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; }
+      .schedule-name { font-size: 12px; font-weight: 700; }
+      .schedule-meta { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      .schedule-actions { display: flex; gap: 6px; }
+      .small-button { min-height: 31px; padding: 0 9px; font-size: 10px; }
+      .schedule-form { display: grid; gap: 13px; padding: 17px; }
+      .form-title { margin: 0; font-size: 14px; }
+      .field { display: grid; gap: 6px; color: #475467; font-size: 11px; font-weight: 650; }
+      .field input[type="text"], .field input[type="time"] { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #d5dce7; border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+      .time-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .weekday-group { display: flex; flex-wrap: wrap; gap: 6px; }
+      .weekday-option { display: inline-flex; align-items: center; gap: 5px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; color: #475467; font-size: 10px; font-weight: 500; }
+      .enabled-option { display: flex; align-items: center; gap: 8px; color: #475467; font-size: 11px; }
+      .form-message { margin: 0; color: var(--red); font-size: 11px; line-height: 1.4; }
+      .form-message:empty { display: none; }
+      .schedule-note { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+      .inline-note { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #f1dfba; border-radius: 9px; background: #fff9ec; color: #76520c; font-size: 11px; line-height: 1.5; }
+
+      @media (min-width: 1500px) {
+        .main-area { padding-right: 44px; padding-left: 44px; }
+        .dashboard-grid { grid-template-columns: minmax(0, 2fr) minmax(310px, .85fr); gap: 22px; }
+        .primary-column, .summary-column { gap: 20px; }
+      }
+      @media (max-width: 1050px) {
+        .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
+        .main-area { padding-right: 20px; padding-left: 20px; }
+        .dashboard-grid { grid-template-columns: minmax(0, 1.45fr) minmax(250px, .9fr); gap: 13px; }
+        .video-stage { min-height: 230px; }
+        .camera-controls { align-items: flex-start; flex-direction: column; }
+        .operational-state { text-align: left; }
+      }
+      @media (max-width: 760px) {
+        .app-shell { display: block; }
+        .sidebar { position: static; width: 100%; height: auto; gap: 13px; padding: 13px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+        .brand { padding: 0; }
+        .branch, .nav-label, .sidebar-note { display: none; }
+        .nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+        .nav-item { min-height: 36px; flex: 0 0 auto; padding: 0 10px; font-size: 11px; }
+        .nav-item svg { display: none; }
+        .soon { font-size: 8px; }
+        .main-area { padding: 0 16px 24px; }
+        .topbar { min-height: 55px; }
+        .local-badge { display: none; }
+        .page-heading { align-items: flex-start; flex-direction: column; margin-top: 20px; }
+        .page-meta { width: 100%; }
+        .dashboard-grid { grid-template-columns: 1fr; }
+        .summary-column { grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .system-card { grid-column: 1 / -1; }
+        .video-stage { min-height: 210px; }
+        .schedule-layout { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 480px) {
+        .main-area { padding-right: 12px; padding-left: 12px; }
+        .topbar-right { gap: 5px; }
+        .connection-badge, .fps-badge { min-height: 28px; padding: 0 7px; font-size: 10px; }
+        .page-heading { gap: 12px; }
+        .summary-column { grid-template-columns: 1fr; }
+        .system-card { grid-column: auto; }
+        .card-heading { align-items: flex-start; flex-direction: column; }
+        .video-stage { min-height: 190px; }
+        .camera-controls { padding: 11px 12px; }
+        .button { min-height: 36px; font-size: 11px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Điều hướng chính">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">RM</div>
+          <div>
+            <div class="brand-name">Restaurant Monitor</div>
+            <div class="brand-caption">GIÁM SÁT NHÀ HÀNG</div>
+          </div>
+        </div>
+
+        <div class="branch">Cơ sở hiện tại</div>
+
+        <div>
+          <p class="nav-label">MENU</p>
+          <nav class="nav">
+            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Tổng quan</span><span class="soon">Sắp ra mắt</span>
+            </a>
+            <a class="nav-item active" href="#live" data-view="live" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M7 5l1-2h8l1 2"/></svg>
+              <span>Giám sát trực tiếp</span>
+            </a>
+            <a class="nav-item" href="#sessions" data-view="sessions">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18m-13 4h3m-3 4h7"/></svg>
+              <span>Phiên giám sát</span>
+            </a>
+            <a class="nav-item" href="#schedules" data-view="schedules">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span>Lịch tự động</span>
+            </a>
+            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="M7 15l4-4 3 2 6-7"/></svg>
+              <span>Báo cáo</span><span class="soon">Sắp ra mắt</span>
+            </a>
+            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0112 0v1m2-13a3 3 0 010 6m1 2a5 5 0 013 5"/></svg>
+              <span>Khách hàng &amp; ưu đãi</span><span class="soon">Sắp ra mắt</span>
+            </a>
+            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 00-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 00-1.7-1l-.2.1-2.8-1.6.1-.2a1.7 1.7 0 00-.2-1.8L7.8 15v-3.2l.2-.1a1.7 1.7 0 001-1.7l-.1-.2 1.6-2.8.2.1a1.7 1.7 0 001.8-.2l.1-.1h3.2l.1.2a1.7 1.7 0 001.7 1l.2-.1 2.8 1.6-.1.2a1.7 1.7 0 00.2 1.8l.1.1V15z"/></svg>
+              <span>Cài đặt</span><span class="soon">Sắp ra mắt</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="sidebar-note">
+          <strong>Quyền riêng tư</strong>
+          Hệ thống đếm người, không nhận diện danh tính hay lưu khung hình vào cơ sở dữ liệu.
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></svg>
+            <span>Giám sát nhà hàng</span>
+          </div>
+          <div class="topbar-right">
+            <span id="connection-badge" class="connection-badge disconnected" role="status">Đang kết nối</span>
+            <span class="local-badge">Xử lý tại máy này</span>
+          </div>
+        </header>
+
+        <div class="view-panel" id="view-live">
+        <section class="page-heading" aria-labelledby="page-title">
+          <div>
+            <div class="eyebrow">Giám sát trực tiếp</div>
+            <h1 id="page-title">Camera nhà hàng</h1>
+            <p class="subtitle">Theo dõi số người đang xuất hiện trong khung hình và trạng thái sức chứa.</p>
+          </div>
+          <div class="page-meta">
+            <span id="fps-badge" class="fps-badge">FPS: --</span>
+          </div>
+        </section>
+
+        <div class="dashboard-grid">
+          <div class="primary-column">
+            <section class="card camera-card" aria-labelledby="camera-title">
+              <div class="card-heading">
+                <div>
+                  <h2 class="card-title" id="camera-title">Luồng camera trực tiếp</h2>
+                  <p class="card-subtitle">Video được xử lý trực tiếp; ứng dụng không lưu khung hình.</p>
+                </div>
+                <span id="camera-state" class="status-pill disconnected">Đang kết nối</span>
+              </div>
+
+              <div class="video-stage" id="video-stage">
+                <img class="video-feed" id="video-feed" src="/video.mjpg" alt="Luồng camera trực tiếp" hidden>
+                <svg class="counting-line-overlay" id="counting-line-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <marker id="inside-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"></path>
+                    </marker>
+                  </defs>
+                  <line class="counting-line" id="counting-line" hidden></line>
+                  <line class="inside-direction" id="inside-direction" hidden></line>
+                  <circle class="counting-line-point" id="line-point-a" r="13" hidden></circle>
+                  <circle class="counting-line-point" id="line-point-b" r="13" hidden></circle>
+                  <circle class="inside-point" id="inside-point" r="12" hidden></circle>
+                </svg>
+                <div class="video-placeholder" id="video-placeholder">
+                  <svg class="placeholder-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M7 5l1-2h8l1 2"/></svg>
+                  <div class="placeholder-title" id="placeholder-title">Đang kết nối camera</div>
+                  <div class="placeholder-detail" id="placeholder-detail">Đang chờ khung hình đầu tiên từ webcam.</div>
+                </div>
+                <div class="video-overlay disconnected" id="video-overlay" hidden>
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span id="overlay-label">Đang kết nối</span>
+                </div>
+              </div>
+
+              <div class="camera-controls">
+                <div class="button-group">
+                  <button class="button button-primary" id="toggle-pause" type="button" disabled>
+                    <svg id="pause-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>
+                    <span id="pause-label">Tạm dừng nhận diện</span>
+                  </button>
+                  <button class="button button-secondary" id="fullscreen" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+                    Toàn màn hình
+                  </button>
+                </div>
+                <div class="operational-state" id="operational-state">Đang chờ trạng thái hệ thống.</div>
+              </div>
+              <div class="counting-line-panel">
+                <div class="counting-line-actions">
+                  <button class="button button-secondary" id="configure-counting-line" type="button" disabled>Vẽ vạch đếm</button>
+                  <button class="button button-primary" id="save-counting-line" type="button" hidden disabled>Lưu vạch</button>
+                  <button class="button button-secondary" id="cancel-counting-line" type="button" hidden>Hủy</button>
+                  <button class="button button-secondary" id="clear-counting-line" type="button" hidden>Xóa vạch</button>
+                </div>
+                <p class="counting-line-help" id="counting-line-help" aria-live="polite">Đang tải cấu hình vạch đếm.</p>
+              </div>
+            </section>
+
+            <aside class="notice">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="M9 12l2 2 4-4"/></svg>
+              <div>
+                <strong>Minh bạch và riêng tư</strong>
+                Số đếm là ước lượng người nhìn thấy, có thể gồm cả nhân viên. ID chỉ bám theo đối tượng tạm thời trong luồng camera; không nhận diện danh tính, không nối các lần ghé và không lưu ID vào cơ sở dữ liệu.
+              </div>
+            </aside>
+          </div>
+
+          <aside class="summary-column" aria-label="Số liệu giám sát">
+            <section class="card metric-card" aria-labelledby="people-title">
+              <div class="metric-label" id="people-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0112 0v1m2-13a3 3 0 010 6m1 2a5 5 0 013 5"/></svg>
+                Người trong khung hình
+              </div>
+              <div class="metric-value-row">
+                <span class="metric-value" id="people-count">--</span>
+                <span class="metric-unit">người</span>
+              </div>
+              <div class="metric-divider"></div>
+              <div class="detail-row">
+                <span>Số đã làm mượt</span>
+                <strong id="smoothed-count">-- người</strong>
+              </div>
+              <div class="detail-row">
+                <span>ID tạm trong khung</span>
+                <strong class="track-ids" id="track-ids">--</strong>
+              </div>
+              <div class="detail-row">
+                <span>Phương pháp</span>
+                <strong>Trung vị 5 khung hình</strong>
+              </div>
+            </section>
+
+            <section class="card metric-card" aria-labelledby="flow-title">
+              <div class="metric-label" id="flow-title">Lượt qua vạch trong phiên</div>
+              <div class="flow-counts">
+                <div class="flow-count"><span>Vào phòng</span><strong id="entry-count">--</strong></div>
+                <div class="flow-count"><span>Ra khỏi phòng</span><strong id="exit-count">--</strong></div>
+              </div>
+            </section>
+
+            <section class="card metric-card" aria-labelledby="capacity-title">
+              <div class="capacity-head">
+                <div class="metric-label" id="capacity-title">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13M3 10h18M7 21v-6h10v6"/><path d="M8 8h.01M12 8h.01M16 8h.01"/></svg>
+                  Sức chứa phòng
+                </div>
+                <span class="capacity-ratio" id="capacity-ratio">-- / --</span>
+              </div>
+              <div class="capacity-percent-row">
+                <strong class="capacity-percent" id="capacity-percent">--%</strong>
+                <span class="capacity-status" id="capacity-status">Đang kết nối</span>
+              </div>
+              <div
+                class="capacity-track"
+                id="capacity-track"
+                role="progressbar"
+                aria-label="Tỷ lệ sức chứa"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div class="capacity-fill" id="capacity-fill"></div>
+              </div>
+              <div class="capacity-rules">
+                <span><i class="rule-dot" aria-hidden="true"></i>Bình thường: dưới 80%</span>
+                <span><i class="rule-dot near" aria-hidden="true"></i>Gần ngưỡng: từ 80% đến dưới 100%</span>
+                <span><i class="rule-dot full" aria-hidden="true"></i>Đạt sức chứa: đúng giới hạn</span>
+                <span><i class="rule-dot over" aria-hidden="true"></i>Vượt sức chứa: cao hơn giới hạn</span>
+              </div>
+            </section>
+
+            <section class="card system-card" aria-labelledby="system-title">
+              <div class="system-heading" id="system-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9 9h6m-6 4h6M8 2v3m8-3v3M8 19v3m8-3v3M2 9h2m16 0h2M2 15h2m16 0h2"/></svg>
+                Trạng thái hệ thống
+                <span class="system-indicator disconnected" id="system-indicator" aria-hidden="true"></span>
+              </div>
+              <div class="detail-row">
+                <span>Tốc độ xử lý</span>
+                <strong id="system-fps">-- FPS</strong>
+              </div>
+              <div class="detail-row">
+                <span>Tình trạng</span>
+                <strong id="system-message">Đang kết nối</strong>
+              </div>
+            </section>
+          </aside>
+        </div>
+        </div>
+
+        <section class="view-panel" id="view-sessions" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Quản lý giám sát</div>
+              <h1>Phiên giám sát</h1>
+              <p class="subtitle">Lưu số người theo thời gian, lượt qua vạch đếm và xem lại các phiên gần đây.</p>
+            </div>
+            <div class="page-actions">
+              <a class="button button-secondary" href="/api/reports/sessions.csv">Xuất CSV</a>
+              <button class="button button-primary" id="start-session" type="button">Bắt đầu phiên</button>
+              <button class="button button-secondary" id="end-session" type="button" hidden>Kết thúc phiên</button>
+            </div>
+          </section>
+          <p class="inline-note" id="session-notice">Có thể kết thúc phiên đang chạy sớm; phiên đã kết thúc sẽ có trong báo cáo CSV.</p>
+          <section class="card table-card">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Lịch sử phiên</h2>
+                <p class="card-subtitle">Hiển thị tối đa 20 phiên gần nhất; báo cáo CSV bao gồm toàn bộ phiên đã lưu.</p>
+              </div>
+              <button class="button button-secondary" id="refresh-sessions" type="button">Làm mới</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Phiên / thời gian</th>
+                    <th>Nguồn</th>
+                    <th>Thời lượng</th>
+                    <th>Trung bình</th>
+                    <th>Cao nhất</th>
+                    <th>Lượt vào</th>
+                    <th>Lượt ra</th>
+                    <th>Mẫu</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="session-rows">
+                  <tr><td class="empty-row" colspan="9">Đang tải lịch sử phiên...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view-panel" id="view-schedules" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Tự động hóa</div>
+              <h1>Lịch giám sát tuần</h1>
+              <p class="subtitle">Tạo lịch lặp theo các ngày trong tuần để tự động ghi phiên giám sát.</p>
+            </div>
+            <button class="button button-secondary" id="refresh-schedules" type="button">Làm mới lịch</button>
+          </section>
+          <p class="inline-note">Ứng dụng và webcam cần tiếp tục chạy để lịch được kích hoạt. Lịch không qua nửa đêm; các lịch bật không được trùng giờ trong cùng ngày.</p>
+          <div class="schedule-layout">
+            <section class="card table-card">
+              <div class="card-heading">
+                <div>
+                  <h2 class="card-title">Lịch đã cấu hình</h2>
+                  <p class="card-subtitle">Chọn một lịch để chỉnh sửa hoặc tạo lịch mới.</p>
+                </div>
+                <button class="button button-primary" id="new-schedule" type="button">Tạo lịch</button>
+              </div>
+              <div class="schedule-list" id="schedule-list">
+                <div class="empty-row">Đang tải lịch...</div>
+              </div>
+            </section>
+
+            <form class="card schedule-form" id="schedule-form">
+              <h2 class="form-title" id="schedule-form-title">Tạo lịch mới</h2>
+              <input id="schedule-id" type="hidden">
+              <label class="field" for="schedule-name">
+                Tên lịch
+                <input id="schedule-name" type="text" maxlength="40" required placeholder="Ví dụ: Ca trưa">
+              </label>
+              <div class="time-fields">
+                <label class="field" for="schedule-start">Bắt đầu
+                  <input id="schedule-start" type="time" value="11:00" step="900" required>
+                </label>
+                <label class="field" for="schedule-end">Kết thúc
+                  <input id="schedule-end" type="time" value="14:00" step="900" required>
+                </label>
+              </div>
+              <fieldset class="field" style="border:0;padding:0;margin:0">
+                <legend style="margin-bottom:8px">Các ngày áp dụng</legend>
+                <div class="weekday-group">
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="0"> T2</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="1"> T3</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="2"> T4</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="3"> T5</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="4"> T6</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="5"> T7</label>
+                  <label class="weekday-option"><input type="checkbox" name="weekday" value="6"> CN</label>
+                </div>
+              </fieldset>
+              <label class="enabled-option"><input id="schedule-enabled" type="checkbox" checked> Bật lịch sau khi lưu</label>
+              <p class="form-message" id="schedule-message" role="alert"></p>
+              <p class="schedule-note">Không thể xóa lịch đã có phiên lịch sử; hãy tắt lịch đó thay thế.</p>
+              <div class="button-group">
+                <button class="button button-primary" type="submit">Lưu lịch</button>
+                <button class="button button-secondary" id="cancel-schedule-edit" type="button">Làm mới biểu mẫu</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <div class="toast" id="error-toast" role="alert" hidden></div>
+      </main>
+    </div>
+
+    <script>
+      const capacityLabels = {
+        NORMAL: "Bình thường",
+        "NEAR CAPACITY": "Gần ngưỡng",
+        "AT CAPACITY": "Đạt sức chứa",
+        "OVER CAPACITY": "Vượt sức chứa"
+      };
+
+      const messageLabels = {
+        "Camera connected": "Camera đã kết nối",
+        "Detection is paused": "Đã tạm dừng nhận diện",
+        "No frame received from camera": "Không nhận được hình ảnh từ camera",
+        "Could not encode camera frame": "Không thể xử lý hình ảnh từ camera",
+        "Monitor stopped": "Giám sát đã dừng",
+        "Monitor is not running": "Giám sát chưa chạy"
+      };
+
+      let latestStatus = null;
+      let controlling = false;
+      const weekdayNames = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"];
+      let activeView = "live";
+      let countingLine = null;
+      let configuringLine = false;
+      let linePoints = [];
+
+      function fitCountingOverlay() {
+        const feed = document.querySelector("#video-feed");
+        const stage = document.querySelector("#video-stage");
+        const overlay = document.querySelector("#counting-line-overlay");
+        if (!feed.naturalWidth || !feed.naturalHeight) return;
+        const stageRect = stage.getBoundingClientRect();
+        const scale = Math.min(
+          stageRect.width / feed.naturalWidth,
+          stageRect.height / feed.naturalHeight
+        );
+        const width = feed.naturalWidth * scale;
+        const height = feed.naturalHeight * scale;
+        overlay.style.left = `${(stageRect.width - width) / 2}px`;
+        overlay.style.top = `${(stageRect.height - height) / 2}px`;
+        overlay.style.width = `${width}px`;
+        overlay.style.height = `${height}px`;
+        renderCountingLine();
+      }
+
+      function renderCountingLine() {
+        const overlay = document.querySelector("#counting-line-overlay");
+        const lineElement = document.querySelector("#counting-line");
+        const directionElement = document.querySelector("#inside-direction");
+        const pointAElement = document.querySelector("#line-point-a");
+        const pointBElement = document.querySelector("#line-point-b");
+        const insideElement = document.querySelector("#inside-point");
+        const currentLine = configuringLine && linePoints.length >= 2
+          ? {
+              x1: linePoints[0].x,
+              y1: linePoints[0].y,
+              x2: linePoints[1].x,
+              y2: linePoints[1].y,
+              inside_sign: linePoints.length === 3 ? linePoints[2].insideSign : null
+            }
+          : countingLine;
+
+        overlay.classList.toggle("configuring", configuringLine);
+        for (const [element, point] of [
+          [pointAElement, configuringLine ? linePoints[0] : null],
+          [pointBElement, configuringLine ? linePoints[1] : null],
+          [insideElement, configuringLine ? linePoints[2] : null]
+        ]) {
+          element.hidden = !point;
+          if (point) {
+            element.setAttribute("cx", String(point.x * 1000));
+            element.setAttribute("cy", String(point.y * 1000));
+          }
+        }
+
+        if (!currentLine) {
+          lineElement.hidden = true;
+          directionElement.hidden = true;
+          return;
+        }
+        const x1 = currentLine.x1 * 1000;
+        const y1 = currentLine.y1 * 1000;
+        const x2 = currentLine.x2 * 1000;
+        const y2 = currentLine.y2 * 1000;
+        lineElement.hidden = false;
+        lineElement.setAttribute("x1", String(x1));
+        lineElement.setAttribute("y1", String(y1));
+        lineElement.setAttribute("x2", String(x2));
+        lineElement.setAttribute("y2", String(y2));
+
+        if (!currentLine.inside_sign) {
+          directionElement.hidden = true;
+          return;
+        }
+        const bounds = overlay.getBoundingClientRect();
+        const pixelDx = (currentLine.x2 - currentLine.x1) * bounds.width;
+        const pixelDy = (currentLine.y2 - currentLine.y1) * bounds.height;
+        const length = Math.hypot(pixelDx, pixelDy);
+        if (!bounds.width || !bounds.height || !length) {
+          directionElement.hidden = true;
+          return;
+        }
+        const centerX = (currentLine.x1 + currentLine.x2) / 2;
+        const centerY = (currentLine.y1 + currentLine.y2) / 2;
+        const arrowPixels = 42 * currentLine.inside_sign;
+        const arrowX = centerX + (-pixelDy / length * arrowPixels) / bounds.width;
+        const arrowY = centerY + (pixelDx / length * arrowPixels) / bounds.height;
+        directionElement.hidden = false;
+        directionElement.setAttribute("x1", String(centerX * 1000));
+        directionElement.setAttribute("y1", String(centerY * 1000));
+        directionElement.setAttribute("x2", String(arrowX * 1000));
+        directionElement.setAttribute("y2", String(arrowY * 1000));
+      }
+
+      function updateCountingLineControls(status = latestStatus) {
+        const active = status?.active_session_id !== null
+          && status?.active_session_id !== undefined;
+        if (active && configuringLine) {
+          configuringLine = false;
+          linePoints = [];
+          renderCountingLine();
+        }
+        const running = Boolean(status && status.running);
+        document.querySelector("#configure-counting-line").disabled =
+          !running || active || configuringLine;
+        document.querySelector("#configure-counting-line").hidden = configuringLine;
+        document.querySelector("#save-counting-line").hidden = !configuringLine;
+        document.querySelector("#save-counting-line").disabled = linePoints.length < 3;
+        document.querySelector("#cancel-counting-line").hidden = !configuringLine;
+        document.querySelector("#clear-counting-line").hidden = configuringLine || !countingLine;
+        if (configuringLine) {
+          const instructions = [
+            "Nhấn điểm đầu của vạch.",
+            "Nhấn điểm cuối của vạch.",
+            "Nhấn một điểm ở phía trong nhà hàng.",
+            "Kiểm tra mũi tên xanh chỉ vào phía trong, sau đó lưu vạch."
+          ];
+          document.querySelector("#counting-line-help").textContent =
+            instructions[Math.min(linePoints.length, instructions.length - 1)];
+        } else if (countingLine) {
+          document.querySelector("#counting-line-help").textContent = active
+            ? "Vạch đếm đang được khóa trong phiên. Mũi tên xanh chỉ vào phía trong nhà hàng."
+            : "Vạch đã lưu. Mũi tên xanh chỉ vào phía trong; lượt qua được ghi vào phiên giám sát.";
+        } else {
+          document.querySelector("#counting-line-help").textContent = active
+            ? "Chưa cấu hình vạch đếm. Hãy kết thúc phiên trước khi thiết lập."
+            : "Chưa cấu hình vạch. Vẽ một đường qua lối cửa; chọn thêm một điểm ở phía trong.";
+        }
+      }
+
+      async function refreshCountingLine() {
+        try {
+          const result = await apiRequest("/api/counting-line");
+          countingLine = result.line;
+          renderCountingLine();
+          updateCountingLineControls();
+        } catch (error) {
+          showError(`Không tải được vạch đếm: ${error.message}`);
+        }
+      }
+
+      function configureCountingLine() {
+        configuringLine = true;
+        linePoints = [];
+        renderCountingLine();
+        updateCountingLineControls();
+      }
+
+      function cancelCountingLine() {
+        configuringLine = false;
+        linePoints = [];
+        renderCountingLine();
+        updateCountingLineControls();
+      }
+
+      async function saveCountingLine() {
+        if (linePoints.length !== 3) return;
+        const [start, end, inside] = linePoints;
+        const cross = (end.x - start.x) * (inside.y - start.y)
+          - (end.y - start.y) * (inside.x - start.x);
+        const payload = {
+          x1: start.x,
+          y1: start.y,
+          x2: end.x,
+          y2: end.y,
+          inside_sign: Math.sign(cross)
+        };
+        try {
+          const result = await apiRequest("/api/counting-line", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          countingLine = result.line;
+          configuringLine = false;
+          linePoints = [];
+          renderCountingLine();
+          updateCountingLineControls();
+          await refreshStatus();
+        } catch (error) {
+          showError(`Không lưu được vạch đếm: ${error.message}`);
+        }
+      }
+
+      async function clearCountingLine() {
+        if (!window.confirm("Xóa cấu hình vạch đếm hiện tại?")) return;
+        try {
+          await apiRequest("/api/counting-line", { method: "DELETE" });
+          countingLine = null;
+          renderCountingLine();
+          updateCountingLineControls();
+          await refreshStatus();
+        } catch (error) {
+          showError(`Không xóa được vạch đếm: ${error.message}`);
+        }
+      }
+
+      document.querySelector("#counting-line-overlay").addEventListener("click", (event) => {
+        if (!configuringLine || linePoints.length >= 3) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const point = {
+          x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+          y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+        };
+        if (linePoints.length === 1) {
+          const distance = Math.hypot(point.x - linePoints[0].x, point.y - linePoints[0].y);
+          if (distance < 0.05) {
+            document.querySelector("#counting-line-help").textContent =
+              "Hai đầu vạch quá gần nhau. Hãy chọn lại điểm cuối.";
+            return;
+          }
+        }
+        if (linePoints.length === 2) {
+          const start = linePoints[0];
+          const end = linePoints[1];
+          const cross = (end.x - start.x) * (point.y - start.y)
+            - (end.y - start.y) * (point.x - start.x);
+          if (Math.abs(cross) < 0.005) {
+            document.querySelector("#counting-line-help").textContent =
+              "Điểm phía trong nằm quá gần vạch. Chọn rõ một phía của đường.";
+            return;
+          }
+          point.insideSign = Math.sign(cross);
+        }
+        linePoints.push(point);
+        renderCountingLine();
+        updateCountingLineControls();
+      });
+
+      document.querySelector("#configure-counting-line")
+        .addEventListener("click", configureCountingLine);
+      document.querySelector("#save-counting-line")
+        .addEventListener("click", saveCountingLine);
+      document.querySelector("#cancel-counting-line")
+        .addEventListener("click", cancelCountingLine);
+      document.querySelector("#clear-counting-line")
+        .addEventListener("click", clearCountingLine);
+      document.querySelector("#video-feed").addEventListener("load", fitCountingOverlay);
+      window.addEventListener("resize", fitCountingOverlay);
+
+      function setConnectionState(status) {
+        const badge = document.querySelector("#connection-badge");
+        const cameraState = document.querySelector("#camera-state");
+        const overlay = document.querySelector("#video-overlay");
+        const state = status.paused ? "paused" : status.running ? "connected" : "disconnected";
+        const label = status.paused
+          ? "Đã tạm dừng"
+          : status.running
+            ? "Đang giám sát"
+            : "Mất kết nối";
+
+        badge.className = `connection-badge ${state}`;
+        badge.textContent = label;
+        cameraState.className = `status-pill ${state}`;
+        cameraState.textContent = label;
+        overlay.className = `video-overlay ${state}`;
+        overlay.hidden = !status.running;
+        document.querySelector("#overlay-label").textContent = status.paused
+          ? "Đã tạm dừng nhận diện"
+          : "Đang truyền trực tiếp";
+        document.querySelector("#system-indicator").className = `system-indicator ${state}`;
+        document.querySelector("#system-message").textContent =
+          messageLabels[status.message] || status.message || "Đang kiểm tra trạng thái";
+
+        const placeholder = document.querySelector("#video-placeholder");
+        const feed = document.querySelector("#video-feed");
+        placeholder.hidden = status.running;
+        feed.hidden = !status.running;
+        if (status.running) fitCountingOverlay();
+        if (!status.running) {
+          document.querySelector("#placeholder-title").textContent = "Camera chưa sẵn sàng";
+          document.querySelector("#placeholder-detail").textContent =
+            messageLabels[status.message] || status.message || "Kiểm tra webcam và khởi động lại ứng dụng.";
+        }
+
+        const pauseButton = document.querySelector("#toggle-pause");
+        pauseButton.disabled = !status.running || controlling;
+        document.querySelector("#pause-label").textContent = status.paused
+          ? "Tiếp tục nhận diện"
+          : "Tạm dừng nhận diện";
+        document.querySelector("#pause-icon").innerHTML = status.paused
+          ? '<path d="m8 5 11 7-11 7z"/>'
+          : '<path d="M8 5v14m8-14v14"/>';
+        document.querySelector("#operational-state").textContent =
+          messageLabels[status.message] || label;
+        updateSessionControls(status);
+        updateCountingLineControls(status);
+      }
+
+      function updateSessionControls(status) {
+        const active = status.active_session_id !== null && status.active_session_id !== undefined;
+        const scheduled = status.active_schedule_id !== null && status.active_schedule_id !== undefined;
+        const startButton = document.querySelector("#start-session");
+        const endButton = document.querySelector("#end-session");
+        if (!startButton || !endButton) return;
+        startButton.hidden = active;
+        startButton.disabled = !status.running;
+        endButton.hidden = !active;
+        endButton.disabled = false;
+        endButton.title = scheduled ? "Kết thúc ca này sớm; lịch vẫn hoạt động ở lần tiếp theo." : "";
+        document.querySelector("#session-notice").textContent = scheduled
+          ? `Phiên #${status.active_session_id} đang chạy theo lịch #${status.active_schedule_id}. Có thể kết thúc ca này sớm; lịch vẫn hoạt động ở lần tiếp theo.`
+          : active
+            ? `Phiên thủ công #${status.active_session_id} đang ghi số liệu. Kết thúc phiên để lưu báo cáo.`
+            : "Có thể kết thúc phiên đang chạy sớm; phiên đã kết thúc sẽ có trong báo cáo CSV.";
+      }
+
+      function setCapacityState(status) {
+        const capacityStatus = status.capacity_status;
+        const statusClass = {
+          NORMAL: "",
+          "NEAR CAPACITY": "near",
+          "AT CAPACITY": "full",
+          "OVER CAPACITY": "over"
+        }[capacityStatus] || "";
+        const limit = status.capacity_limit;
+        const count = status.smoothed_people_count;
+        const percent = limit > 0 ? Math.round((count / limit) * 100) : 0;
+
+        const badge = document.querySelector("#capacity-status");
+        badge.className = `capacity-status ${statusClass}`;
+        badge.textContent = capacityLabels[capacityStatus] || "Chưa có dữ liệu";
+        document.querySelector("#capacity-ratio").textContent = `${count} / ${limit} người`;
+        document.querySelector("#capacity-percent").textContent = `${percent}%`;
+        document.querySelector("#capacity-fill").className = `capacity-fill ${statusClass}`;
+        document.querySelector("#capacity-fill").style.width = `${Math.max(0, Math.min(percent, 100))}%`;
+        document.querySelector("#capacity-track").setAttribute(
+          "aria-valuenow",
+          String(Math.max(0, Math.min(percent, 100)))
+        );
+      }
+
+      async function refreshStatus() {
+        try {
+          const response = await fetch("/api/status", { cache: "no-store" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const status = await response.json();
+          latestStatus = status;
+          const cameraRunning = status.running;
+          document.querySelector("#people-count").textContent =
+            cameraRunning ? status.people_count : "--";
+          document.querySelector("#smoothed-count").textContent =
+            cameraRunning ? `${status.smoothed_people_count} người` : "-- người";
+          const trackedIds = cameraRunning ? (status.tracked_ids || []) : [];
+          document.querySelector("#track-ids").textContent =
+            trackedIds.length ? trackedIds.map((trackId) => `#${trackId}`).join(", ") : "Không có";
+          document.querySelector("#entry-count").textContent =
+            cameraRunning ? String(status.entry_count || 0) : "--";
+          document.querySelector("#exit-count").textContent =
+            cameraRunning ? String(status.exit_count || 0) : "--";
+          document.querySelector("#flow-title").textContent =
+            status.counting_line_configured
+              ? "Lượt qua vạch trong phiên"
+              : "Chưa cấu hình vạch đếm";
+          document.querySelector("#fps-badge").textContent =
+            `FPS: ${cameraRunning ? status.fps : "--"}`;
+          document.querySelector("#system-fps").textContent =
+            `${cameraRunning ? status.fps : "--"} FPS`;
+          setConnectionState(status);
+          if (cameraRunning) {
+            setCapacityState(status);
+          } else {
+            document.querySelector("#capacity-ratio").textContent = "-- / --";
+            document.querySelector("#capacity-percent").textContent = "--%";
+            document.querySelector("#capacity-status").className = "capacity-status disconnected";
+            document.querySelector("#capacity-status").textContent = "Mất kết nối";
+            document.querySelector("#capacity-fill").style.width = "0%";
+            document.querySelector("#capacity-track").setAttribute("aria-valuenow", "0");
+          }
+          const toast = document.querySelector("#error-toast");
+          if (toast.dataset.source === "status") toast.hidden = true;
+        } catch (error) {
+          latestStatus = null;
+          const toast = document.querySelector("#error-toast");
+          toast.textContent = `Không lấy được trạng thái hệ thống: ${error.message}`;
+          toast.dataset.source = "status";
+          toast.hidden = false;
+          document.querySelector("#connection-badge").className = "connection-badge disconnected";
+          document.querySelector("#connection-badge").textContent = "Mất kết nối";
+          document.querySelector("#camera-state").className = "status-pill disconnected";
+          document.querySelector("#camera-state").textContent = "Mất kết nối";
+          document.querySelector("#video-overlay").hidden = true;
+          document.querySelector("#toggle-pause").disabled = true;
+          document.querySelector("#pause-label").textContent = "Tạm dừng nhận diện";
+          document.querySelector("#video-feed").hidden = true;
+          document.querySelector("#video-placeholder").hidden = false;
+          document.querySelector("#placeholder-title").textContent = "Không kết nối được máy chủ";
+          document.querySelector("#placeholder-detail").textContent =
+            "Kiểm tra ứng dụng đang chạy rồi tải lại trang.";
+          document.querySelector("#operational-state").textContent = "Mất kết nối máy chủ";
+          document.querySelector("#system-indicator").className = "system-indicator disconnected";
+          document.querySelector("#system-message").textContent = "Không thể lấy trạng thái";
+          document.querySelector("#fps-badge").textContent = "FPS: --";
+          document.querySelector("#system-fps").textContent = "-- FPS";
+          document.querySelector("#people-count").textContent = "--";
+          document.querySelector("#smoothed-count").textContent = "-- người";
+          document.querySelector("#track-ids").textContent = "--";
+          document.querySelector("#entry-count").textContent = "--";
+          document.querySelector("#exit-count").textContent = "--";
+          document.querySelector("#capacity-ratio").textContent = "-- / --";
+          document.querySelector("#capacity-percent").textContent = "--%";
+          document.querySelector("#capacity-status").className = "capacity-status disconnected";
+          document.querySelector("#capacity-status").textContent = "Mất kết nối";
+          document.querySelector("#capacity-fill").style.width = "0%";
+          document.querySelector("#capacity-track").setAttribute("aria-valuenow", "0");
+          updateSessionControls({
+            running: false,
+            active_session_id: null,
+            active_schedule_id: null
+          });
+          updateCountingLineControls({
+            running: false,
+            active_session_id: null
+          });
+        }
+      }
+
+      async function togglePause() {
+        if (!latestStatus || !latestStatus.running || controlling) return;
+        controlling = true;
+        document.querySelector("#toggle-pause").disabled = true;
+        try {
+          const endpoint = latestStatus.paused ? "/api/resume" : "/api/pause";
+          const response = await fetch(endpoint, { method: "POST" });
+          if (!response.ok) {
+            const result = await response.json();
+            throw new Error(result.detail || `HTTP ${response.status}`);
+          }
+          latestStatus = await response.json();
+          setConnectionState(latestStatus);
+        } catch (error) {
+          showError(`Không thực hiện được thao tác: ${error.message}`);
+        } finally {
+          controlling = false;
+          if (latestStatus) setConnectionState(latestStatus);
+          await refreshStatus();
+        }
+      }
+
+      document.querySelector("#toggle-pause").addEventListener("click", togglePause);
+      function showError(message) {
+        const toast = document.querySelector("#error-toast");
+        toast.textContent = message;
+        toast.dataset.source = "action";
+        toast.hidden = false;
+      }
+
+      async function apiRequest(url, options = {}) {
+        const response = await fetch(url, { cache: "no-store", ...options });
+        if (!response.ok) {
+          let message = `HTTP ${response.status}`;
+          try {
+            const result = await response.json();
+            message = result.detail || message;
+          } catch {
+            message = response.statusText || message;
+          }
+          throw new Error(message);
+        }
+        if (response.status === 204) return null;
+        return response.headers.get("content-type")?.includes("application/json")
+          ? response.json()
+          : response;
+      }
+
+      function formatDate(value) {
+        return new Intl.DateTimeFormat("vi-VN", {
+          dateStyle: "short",
+          timeStyle: "short"
+        }).format(new Date(value));
+      }
+
+      function formatDuration(seconds) {
+        const total = Math.max(0, Math.floor(seconds));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const remainder = total % 60;
+        if (hours) return `${hours} giờ ${minutes} phút`;
+        if (minutes) return `${minutes} phút ${remainder} giây`;
+        return `${remainder} giây`;
+      }
+
+      function appendCell(row, value, className = "") {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        if (className) cell.className = className;
+        row.append(cell);
+      }
+
+      async function refreshSessions() {
+        const rows = document.querySelector("#session-rows");
+        try {
+          const sessions = await apiRequest("/api/sessions?limit=20");
+          rows.replaceChildren();
+          if (!sessions.length) {
+            const row = rows.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 9;
+            cell.className = "empty-row";
+            cell.textContent = "Chưa có phiên giám sát nào. Bắt đầu phiên để lưu số liệu.";
+            return;
+          }
+          for (const session of sessions) {
+            const row = rows.insertRow();
+            appendCell(row, `#${session.session_id} · ${formatDate(session.started_at)}`);
+            appendCell(row, session.schedule_id ? `Lịch #${session.schedule_id}` : "Thủ công");
+            const endTime = session.ended_at ? new Date(session.ended_at) : new Date();
+            const duration = Math.max(0, (endTime - new Date(session.started_at)) / 1000);
+            appendCell(row, formatDuration(duration));
+            appendCell(row, session.average_people === null ? "—" : `${session.average_people.toFixed(1)} người`);
+            appendCell(row, `${session.peak_people} người`);
+            appendCell(row, String(session.entry_count));
+            appendCell(row, String(session.exit_count));
+            appendCell(row, String(session.sample_count));
+            appendCell(
+              row,
+              session.ended_at ? "Đã kết thúc" : "Đang diễn ra",
+              session.ended_at ? "" : "session-state"
+            );
+          }
+        } catch (error) {
+          rows.replaceChildren();
+          const row = rows.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 9;
+          cell.className = "empty-row";
+          cell.textContent = `Không tải được lịch sử phiên: ${error.message}`;
+        }
+      }
+
+      async function startSession() {
+        const button = document.querySelector("#start-session");
+        button.disabled = true;
+        try {
+          await apiRequest("/api/sessions", { method: "POST" });
+          await refreshStatus();
+          await refreshSessions();
+        } catch (error) {
+          showError(`Không thể bắt đầu phiên: ${error.message}`);
+        } finally {
+          button.disabled = false;
+          if (latestStatus) updateSessionControls(latestStatus);
+        }
+      }
+
+      async function endSession() {
+        const scheduled = latestStatus?.active_schedule_id !== null
+          && latestStatus?.active_schedule_id !== undefined;
+        const confirmation = scheduled
+          ? "Kết thúc ca theo lịch ngay? Phiên sẽ được lưu để xuất CSV và không tự khởi động lại trong khung giờ này."
+          : "Kết thúc phiên giám sát hiện tại để lưu và xuất báo cáo?";
+        if (!window.confirm(confirmation)) return;
+        const button = document.querySelector("#end-session");
+        button.disabled = true;
+        try {
+          await apiRequest("/api/sessions/end", { method: "POST" });
+          await refreshStatus();
+          await refreshSessions();
+        } catch (error) {
+          showError(`Không thể kết thúc phiên: ${error.message}`);
+        } finally {
+          if (latestStatus) updateSessionControls(latestStatus);
+        }
+      }
+
+      function renderSchedules(schedules) {
+        const list = document.querySelector("#schedule-list");
+        list.replaceChildren();
+        if (!schedules.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-row";
+          empty.textContent = "Chưa có lịch. Tạo lịch mới để tự động ghi phiên theo ca.";
+          list.append(empty);
+          return;
+        }
+        for (const schedule of schedules) {
+          const item = document.createElement("article");
+          item.className = "schedule-item";
+          const info = document.createElement("div");
+          const name = document.createElement("div");
+          name.className = "schedule-name";
+          name.textContent = schedule.name;
+          const meta = document.createElement("div");
+          meta.className = "schedule-meta";
+          meta.textContent = `${schedule.weekdays.map((day) => weekdayNames[day]).join(", ")} · ${schedule.start_time}–${schedule.end_time} · ${schedule.enabled ? "Đang bật" : "Đã tắt"}`;
+          info.append(name, meta);
+
+          const actions = document.createElement("div");
+          actions.className = "schedule-actions";
+          const edit = document.createElement("button");
+          edit.className = "button button-secondary small-button";
+          edit.type = "button";
+          edit.textContent = "Sửa";
+          edit.addEventListener("click", () => loadSchedule(schedule));
+          const remove = document.createElement("button");
+          remove.className = "button button-secondary small-button";
+          remove.type = "button";
+          remove.textContent = "Xóa";
+          remove.disabled = schedule.has_sessions;
+          remove.title = remove.disabled ? "Lịch có lịch sử phiên nên không thể xóa." : "";
+          remove.addEventListener("click", () => deleteSchedule(schedule));
+          actions.append(edit, remove);
+          item.append(info, actions);
+          list.append(item);
+        }
+      }
+
+      async function refreshSchedules() {
+        const list = document.querySelector("#schedule-list");
+        try {
+          const schedules = await apiRequest("/api/schedules");
+          renderSchedules(schedules);
+        } catch (error) {
+          list.textContent = `Không tải được lịch: ${error.message}`;
+        }
+      }
+
+      function resetScheduleForm() {
+        document.querySelector("#schedule-form").reset();
+        document.querySelector("#schedule-id").value = "";
+        document.querySelector("#schedule-form-title").textContent = "Tạo lịch mới";
+        document.querySelector("#schedule-start").value = "11:00";
+        document.querySelector("#schedule-end").value = "14:00";
+        document.querySelector("#schedule-enabled").checked = true;
+        document.querySelector("#schedule-message").textContent = "";
+        document.querySelectorAll('input[name="weekday"]').forEach((input) => {
+          input.checked = Number(input.value) < 5;
+        });
+      }
+
+      function loadSchedule(schedule) {
+        document.querySelector("#schedule-id").value = schedule.schedule_id;
+        document.querySelector("#schedule-name").value = schedule.name;
+        document.querySelector("#schedule-start").value = schedule.start_time;
+        document.querySelector("#schedule-end").value = schedule.end_time;
+        document.querySelector("#schedule-enabled").checked = schedule.enabled;
+        document.querySelector("#schedule-form-title").textContent = `Chỉnh sửa: ${schedule.name}`;
+        document.querySelector("#schedule-message").textContent = "";
+        document.querySelectorAll('input[name="weekday"]').forEach((input) => {
+          input.checked = schedule.weekdays.includes(Number(input.value));
+        });
+        document.querySelector("#schedule-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      async function saveSchedule(event) {
+        event.preventDefault();
+        const message = document.querySelector("#schedule-message");
+        message.textContent = "";
+        const weekdays = Array.from(document.querySelectorAll('input[name="weekday"]:checked'))
+          .map((input) => Number(input.value));
+        const scheduleId = document.querySelector("#schedule-id").value;
+        const payload = {
+          schedule_id: scheduleId ? Number(scheduleId) : null,
+          name: document.querySelector("#schedule-name").value.trim(),
+          start_time: document.querySelector("#schedule-start").value,
+          end_time: document.querySelector("#schedule-end").value,
+          weekdays,
+          enabled: document.querySelector("#schedule-enabled").checked
+        };
+        try {
+          await apiRequest("/api/schedules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          resetScheduleForm();
+          await refreshSchedules();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      }
+
+      async function deleteSchedule(schedule) {
+        if (!window.confirm(`Xóa lịch "${schedule.name}"?`)) return;
+        try {
+          await apiRequest(`/api/schedules/${schedule.schedule_id}`, { method: "DELETE" });
+          await refreshSchedules();
+        } catch (error) {
+          showError(`Không thể xóa lịch: ${error.message}`);
+        }
+      }
+
+      function selectView(view) {
+        activeView = view;
+        document.querySelectorAll(".view-panel").forEach((panel) => {
+          panel.hidden = panel.id !== `view-${view}`;
+        });
+        document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+          const selected = item.dataset.view === view;
+          item.classList.toggle("active", selected);
+          if (selected) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
+        });
+        if (view === "sessions") refreshSessions();
+        if (view === "schedules") refreshSchedules();
+      }
+
+      document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+        item.addEventListener("click", (event) => {
+          event.preventDefault();
+          selectView(item.dataset.view);
+        });
+      });
+      document.querySelector("#start-session").addEventListener("click", startSession);
+      document.querySelector("#end-session").addEventListener("click", endSession);
+      document.querySelector("#refresh-sessions").addEventListener("click", refreshSessions);
+      document.querySelector("#refresh-schedules").addEventListener("click", refreshSchedules);
+      document.querySelector("#new-schedule").addEventListener("click", resetScheduleForm);
+      document.querySelector("#cancel-schedule-edit").addEventListener("click", resetScheduleForm);
+      document.querySelector("#schedule-form").addEventListener("submit", saveSchedule);
+      refreshCountingLine();
+
+      document.querySelector("#fullscreen").addEventListener("click", async () => {
+        const stage = document.querySelector("#video-stage");
+        try {
+          if (!document.fullscreenElement) {
+            await stage.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (error) {
+          showError(`Không mở được chế độ toàn màn hình: ${error.message}`);
+        }
+      });
+
+      refreshStatus();
+      window.setInterval(refreshStatus, 1000);
+      window.setInterval(() => {
+        if (activeView === "sessions") refreshSessions();
+      }, 10000);
+    </script>
+  </body>
+</html>

@@ -4,10 +4,11 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 
 from ai_human_detected.capacity import CapacityStatus
+from ai_human_detected.counting import CountingLine
 
 SAMPLE_INTERVAL_SECONDS = 1.0
 
@@ -25,6 +26,8 @@ class SessionSummary:
     near_capacity_seconds: float
     at_or_over_capacity_seconds: float
     observed_seconds: float
+    entry_count: int
+    exit_count: int
     schedule_id: int | None
 
 
@@ -105,13 +108,29 @@ class SessionStore:
                     weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
                     PRIMARY KEY (schedule_id, weekday)
                 );
+                CREATE TABLE IF NOT EXISTS schedule_occurrence_cancellations (
+                    schedule_id INTEGER NOT NULL REFERENCES monitoring_schedules(id)
+                        ON DELETE CASCADE,
+                    occurrence_date TEXT NOT NULL,
+                    PRIMARY KEY (schedule_id, occurrence_date)
+                );
                 CREATE TABLE IF NOT EXISTS monitoring_sessions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     started_at TEXT NOT NULL,
                     ended_at TEXT,
                     capacity_limit INTEGER NOT NULL CHECK (capacity_limit > 0),
                     camera_index INTEGER NOT NULL CHECK (camera_index >= 0),
+                    entry_count INTEGER NOT NULL DEFAULT 0 CHECK (entry_count >= 0),
+                    exit_count INTEGER NOT NULL DEFAULT 0 CHECK (exit_count >= 0),
                     schedule_id INTEGER REFERENCES monitoring_schedules(id)
+                );
+                CREATE TABLE IF NOT EXISTS counting_line_config (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    x1 REAL NOT NULL,
+                    y1 REAL NOT NULL,
+                    x2 REAL NOT NULL,
+                    y2 REAL NOT NULL,
+                    inside_sign INTEGER NOT NULL CHECK (inside_sign IN (-1, 1))
                 );
                 CREATE TABLE IF NOT EXISTS occupancy_samples (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,6 +158,15 @@ class SessionStore:
                     ADD COLUMN schedule_id INTEGER REFERENCES monitoring_schedules(id)
                     """
                 )
+            for column in ("entry_count", "exit_count"):
+                if column not in session_columns:
+                    connection.execute(
+                        f"""
+                        ALTER TABLE monitoring_sessions
+                        ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0
+                        CHECK ({column} >= 0)
+                        """
+                    )
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection, None, None]:
@@ -302,6 +330,40 @@ class SessionStore:
             enabled,
         )
 
+    def get_counting_line(self) -> CountingLine | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT x1, y1, x2, y2, inside_sign FROM counting_line_config WHERE id = 1"
+            ).fetchone()
+        if row is None:
+            return None
+        return CountingLine(
+            x1=row["x1"],
+            y1=row["y1"],
+            x2=row["x2"],
+            y2=row["y2"],
+            inside_sign=row["inside_sign"],
+        )
+
+    def set_counting_line(self, line: CountingLine | None) -> None:
+        with self._connect() as connection:
+            if line is None:
+                connection.execute("DELETE FROM counting_line_config WHERE id = 1")
+                return
+            connection.execute(
+                """
+                INSERT INTO counting_line_config (id, x1, y1, x2, y2, inside_sign)
+                VALUES (1, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    x1 = excluded.x1,
+                    y1 = excluded.y1,
+                    x2 = excluded.x2,
+                    y2 = excluded.y2,
+                    inside_sign = excluded.inside_sign
+                """,
+                (line.x1, line.y1, line.x2, line.y2, line.inside_sign),
+            )
+
     def list_schedules(self) -> list[WeeklySchedule]:
         with self._connect() as connection:
             schedules = connection.execute(
@@ -325,6 +387,35 @@ class SessionStore:
             )
             for row in schedules
         ]
+
+    def schedule_has_sessions(self, schedule_id: int) -> bool:
+        if type(schedule_id) is not int or schedule_id <= 0:
+            raise ValueError("Schedule ID must be a positive integer.")
+        with self._connect() as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM monitoring_sessions WHERE schedule_id = ?",
+                (schedule_id,),
+            ).fetchone()[0]
+        return count > 0
+
+    def schedule_occurrence_cancelled(
+        self,
+        schedule_id: int,
+        occurrence_date: date,
+    ) -> bool:
+        if type(schedule_id) is not int or schedule_id <= 0:
+            raise ValueError("Schedule ID must be a positive integer.")
+        if type(occurrence_date) is not date:
+            raise ValueError("Occurrence date must be a date.")
+        with self._connect() as connection:
+            cancellation = connection.execute(
+                """
+                SELECT 1 FROM schedule_occurrence_cancellations
+                WHERE schedule_id = ? AND occurrence_date = ?
+                """,
+                (schedule_id, occurrence_date.isoformat()),
+            ).fetchone()
+        return cancellation is not None
 
     def delete_schedule(self, schedule_id: int) -> None:
         if type(schedule_id) is not int or schedule_id <= 0:
@@ -407,21 +498,55 @@ class SessionStore:
                 ),
             )
 
+    def record_crossing(self, session_id: int, direction: str) -> None:
+        if type(session_id) is not int or session_id <= 0:
+            raise ValueError("Session ID must be a positive integer.")
+        if direction not in ("entry", "exit"):
+            raise ValueError("Crossing direction must be 'entry' or 'exit'.")
+        column = "entry_count" if direction == "entry" else "exit_count"
+        with self._connect() as connection:
+            cursor = connection.execute(
+                f"""
+                UPDATE monitoring_sessions
+                SET {column} = {column} + 1
+                WHERE id = ? AND ended_at IS NULL
+                """,
+                (session_id,),
+            )
+            if cursor.rowcount == 1:
+                return
+            session = connection.execute(
+                "SELECT ended_at FROM monitoring_sessions WHERE id = ?",
+                (session_id,),
+            ).fetchone()
+            if session is None:
+                raise ValueError(f"Monitoring session {session_id} does not exist.")
+            raise ValueError(f"Monitoring session {session_id} has ended.")
+
     def end_session(
         self,
         session_id: int,
         ended_at: datetime | None = None,
+        *,
+        cancel_schedule_occurrence: bool = False,
     ) -> SessionSummary:
+        if type(cancel_schedule_occurrence) is not bool:
+            raise ValueError("Schedule occurrence cancellation must be a boolean.")
         timestamp = _utc_timestamp(ended_at)
         with self._connect() as connection:
             session = connection.execute(
-                "SELECT started_at, ended_at FROM monitoring_sessions WHERE id = ?",
+                """
+                SELECT started_at, ended_at, schedule_id
+                FROM monitoring_sessions WHERE id = ?
+                """,
                 (session_id,),
             ).fetchone()
             if session is None:
                 raise ValueError(f"Monitoring session {session_id} does not exist.")
             if session["ended_at"] is not None:
                 raise ValueError(f"Monitoring session {session_id} has already ended.")
+            if cancel_schedule_occurrence and session["schedule_id"] is None:
+                raise ValueError("Only scheduled sessions can cancel a schedule occurrence.")
             if timestamp < _parse_timestamp(session["started_at"]):
                 raise ValueError("Session end time cannot be before its start time.")
             last_sample = connection.execute(
@@ -439,6 +564,18 @@ class SessionStore:
             ):
                 raise ValueError("Session end time cannot be before its last sample.")
 
+            if cancel_schedule_occurrence:
+                occurrence_date = (
+                    _parse_timestamp(session["started_at"]).astimezone().date()
+                )
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO schedule_occurrence_cancellations
+                        (schedule_id, occurrence_date)
+                    VALUES (?, ?)
+                    """,
+                    (session["schedule_id"], occurrence_date.isoformat()),
+                )
             connection.execute(
                 "UPDATE monitoring_sessions SET ended_at = ? WHERE id = ?",
                 (_format_timestamp(timestamp), session_id),
@@ -514,6 +651,8 @@ class SessionStore:
             near_capacity_seconds=near_capacity_seconds,
             at_or_over_capacity_seconds=at_or_over_capacity_seconds,
             observed_seconds=observed_seconds,
+            entry_count=session["entry_count"],
+            exit_count=session["exit_count"],
             schedule_id=session["schedule_id"],
         )
 
@@ -546,6 +685,8 @@ class SessionStore:
                     "near_capacity_seconds",
                     "at_or_over_capacity_seconds",
                     "observed_seconds",
+                    "entry_count",
+                    "exit_count",
                     "schedule_id",
                 )
             )
@@ -567,6 +708,8 @@ class SessionStore:
                         f"{summary.near_capacity_seconds:.2f}",
                         f"{summary.at_or_over_capacity_seconds:.2f}",
                         f"{summary.observed_seconds:.2f}",
+                        summary.entry_count,
+                        summary.exit_count,
                         ""
                         if summary.schedule_id is None
                         else summary.schedule_id,
