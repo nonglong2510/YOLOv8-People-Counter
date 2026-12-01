@@ -1,6 +1,7 @@
 import sqlite3
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -10,8 +11,10 @@ import cv2
 from ai_human_detected.capacity import CapacityMonitor
 from ai_human_detected.counting import CountingLine, LineCrossingCounter
 from ai_human_detected.detector import PersonDetector
+from ai_human_detected.settings import load_settings, save_settings
 from ai_human_detected.session_store import (
     SAMPLE_INTERVAL_SECONDS,
+    SessionReport,
     SessionStore,
     SessionSummary,
     WeeklySchedule,
@@ -26,11 +29,13 @@ class WebcamMonitor:
         camera_index: int = 0,
         capacity_limit: int = 30,
         session_store: SessionStore | None = None,
+        settings_path: Path | None = None,
     ) -> None:
         self.detector = detector
         self.camera_index = camera_index
         self.capacity_monitor = CapacityMonitor(capacity_limit)
         self.session_store = session_store or SessionStore()
+        self.settings_path = settings_path
         self._crossing_counter = LineCrossingCounter(
             self.session_store.get_counting_line()
         )
@@ -107,6 +112,21 @@ class WebcamMonitor:
                 self._crossing_counter.reset_tracks()
             self._message = "Detection is paused" if paused else "Camera connected"
 
+    def set_capacity_limit(self, capacity_limit: int) -> None:
+        if type(capacity_limit) is not int or capacity_limit <= 0:
+            raise ValueError("Capacity limit must be a positive integer.")
+        with self._lock:
+            if self._active_session_id is not None:
+                raise RuntimeError("Capacity cannot change during a session.")
+            if capacity_limit == self.capacity_monitor.capacity_limit:
+                return
+            settings = load_settings(self.settings_path)
+            save_settings(
+                replace(settings, capacity_limit=capacity_limit),
+                self.settings_path,
+            )
+            self.capacity_monitor.reset(capacity_limit)
+
     def start_session(self) -> int:
         with self._lock:
             if not self._running:
@@ -134,6 +154,9 @@ class WebcamMonitor:
 
     def list_sessions(self, limit: int = 20) -> list[SessionSummary]:
         return self.session_store.list_sessions(limit)
+
+    def get_report(self, days: int = 7) -> SessionReport:
+        return self.session_store.get_report(days)
 
     def list_schedules(self) -> list[WeeklySchedule]:
         return self.session_store.list_schedules()
