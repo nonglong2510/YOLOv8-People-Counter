@@ -9,37 +9,41 @@ class FakeResult:
         self.boxes = boxes
         self.plotted_frame = plotted_frame
 
-    def plot(self):
+    def plot(self, **kwargs):
+        self.plot_kwargs = kwargs
         return self.plotted_frame
+
+
+class FakeBoxes:
+    def __init__(self, track_ids, coordinates):
+        self.id = FakeTensor(track_ids)
+        self.xyxy = FakeTensor(coordinates)
+
+    def __len__(self):
+        return len(self.id.values)
+
+
+class FakeTensor:
+    def __init__(self, values):
+        self.values = values
+
+    def tolist(self):
+        return self.values
 
 
 class FakeModel:
     def __init__(self, result):
         self.result = result
         self.predict_args = None
+        self.track_args = None
 
     def predict(self, **kwargs):
         self.predict_args = kwargs
         return [self.result]
 
-
-class FakeCapture:
-    def __init__(self, frames):
-        self.frames = frames
-        self.index = 0
-
-    def isOpened(self):
-        return True
-
-    def read(self):
-        if self.index < len(self.frames):
-            frame = self.frames[self.index]
-            self.index += 1
-            return True, frame
-        return False, None
-
-    def release(self):
-        return None
+    def track(self, **kwargs):
+        self.track_args = kwargs
+        return [self.result]
 
 
 class PersonDetectorTests(unittest.TestCase):
@@ -63,46 +67,25 @@ class PersonDetectorTests(unittest.TestCase):
 
         self.assertEqual(count, 0)
 
-    @patch("ai_human_detected.detector.cv2.destroyAllWindows")
-    @patch("ai_human_detected.detector.cv2.waitKey", return_value=ord("q"))
-    @patch("ai_human_detected.detector.cv2.imshow")
-    @patch("ai_human_detected.detector.cv2.VideoCapture", return_value=FakeCapture(["frame1", "frame2"]))
     @patch("ai_human_detected.detector.cv2.putText", side_effect=lambda frame, *args: frame)
-    def test_webcam_loop_stops_on_q(
+    def test_tracking_frame_returns_temporary_ids_and_enables_persistent_tracking(
         self,
-        _put_text,
-        _mock_video_capture,
-        _mock_imshow,
-        _mock_wait_key,
-        _mock_destroy,
+        put_text,
     ):
-        detector = PersonDetector(model=FakeModel(FakeResult(boxes=[object()])))
+        boxes = FakeBoxes(track_ids=[17, 23], coordinates=[[1, 2, 10, 20], [3, 4, 12, 24]])
+        model = FakeModel(FakeResult(boxes=boxes))
+        detector = PersonDetector(model=model)
 
-        frames = detector.run_webcam(camera_index=0, display=True)
+        frame, count, track_ids = detector.process_tracking_frame("source-frame")
 
-        self.assertEqual(frames, 1)
-        self.assertTrue(
-            any(call.args[1].startswith("FPS:") for call in _put_text.call_args_list)
-        )
-
-    @patch("ai_human_detected.detector.cv2.destroyAllWindows")
-    @patch("ai_human_detected.detector.cv2.waitKey", return_value=27)
-    @patch("ai_human_detected.detector.cv2.imshow")
-    @patch("ai_human_detected.detector.cv2.VideoCapture", return_value=FakeCapture(["frame1", "frame2"]))
-    @patch("ai_human_detected.detector.cv2.putText", side_effect=lambda frame, *args: frame)
-    def test_webcam_loop_stops_on_escape(
-        self,
-        _put_text,
-        _mock_video_capture,
-        _mock_imshow,
-        _mock_wait_key,
-        _mock_destroy,
-    ):
-        detector = PersonDetector(model=FakeModel(FakeResult(boxes=[object()])))
-
-        frames = detector.run_webcam(camera_index=0, display=True)
-
-        self.assertEqual(frames, 1)
+        self.assertEqual(frame, "annotated")
+        self.assertEqual(count, 2)
+        self.assertEqual(track_ids, {17: (5.5, 20.0), 23: (7.5, 24.0)})
+        self.assertTrue(model.track_args["persist"])
+        self.assertEqual(model.track_args["classes"], [0])
+        labels = [call.args[1] for call in put_text.call_args_list]
+        self.assertIn("ID: 17", labels)
+        self.assertIn("ID: 23", labels)
 
     def test_rejects_confidence_outside_range(self):
         with self.assertRaises(ValueError):

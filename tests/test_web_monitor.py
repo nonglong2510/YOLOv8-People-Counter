@@ -9,6 +9,7 @@ import numpy as np
 
 from ai_human_detected.session_store import SessionStore
 from ai_human_detected.counting import CountingLine
+from ai_human_detected.settings import load_settings
 from ai_human_detected.web_monitor import WebcamMonitor
 
 
@@ -98,6 +99,26 @@ class WebcamMonitorTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "not running"):
             monitor.set_paused(True)
+
+    def test_capacity_limit_is_persisted_and_locked_during_a_session(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            settings_path = Path(temp_dir) / "settings.json"
+            store = SessionStore(Path(temp_dir) / "sessions.sqlite3")
+            monitor = WebcamMonitor(
+                FakeDetector(),
+                session_store=store,
+                settings_path=settings_path,
+            )
+
+            monitor.set_capacity_limit(45)
+
+            self.assertEqual(monitor.get_status()["capacity_limit"], 45)
+            self.assertEqual(load_settings(settings_path).capacity_limit, 45)
+            session_id = store.start_session(45, 0)
+            monitor._active_session_id = session_id
+            with self.assertRaisesRegex(RuntimeError, "during a session"):
+                monitor.set_capacity_limit(50)
+            self.assertEqual(monitor.get_status()["capacity_limit"], 45)
 
     def test_line_crossings_are_saved_only_for_the_active_session(self):
         with tempfile.TemporaryDirectory() as temp_dir:

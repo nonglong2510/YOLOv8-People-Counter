@@ -1,4 +1,3 @@
-import time
 from typing import Any
 
 import cv2
@@ -46,54 +45,51 @@ class PersonDetector:
         )
         return annotated_frame, count
 
-    def run_webcam(
+    def process_tracking_frame(
         self,
-        camera_index: int = 0,
-        window_name: str = "YOLOv8 Human Detection",
-        display: bool = True,
-    ) -> int:
-        capture = cv2.VideoCapture(camera_index)
-        if not capture.isOpened():
-            capture.release()
-            raise ValueError(f"Could not open webcam device index: {camera_index}")
+        frame: Any,
+    ) -> tuple[Any, int, dict[int, tuple[float, float]]]:
+        results = self.model.track(
+            source=frame,
+            classes=[0],
+            conf=self.confidence,
+            imgsz=self.image_size,
+            persist=True,
+            verbose=False,
+        )
+        result = results[0]
+        boxes = result.boxes
+        count = len(boxes) if boxes is not None else 0
+        tracked_people: dict[int, tuple[float, float]] = {}
+        annotated_frame = result.plot(labels=False)
 
-        total_frames = 0
-        started_at = time.perf_counter()
-        try:
-            while True:
-                success, frame = capture.read()
-                if not success:
-                    break
-
-                annotated_frame, count = self.process_frame(frame)
-                total_frames += 1
-                elapsed = max(time.perf_counter() - started_at, 1e-9)
-                fps = total_frames / elapsed
+        if boxes is not None and boxes.id is not None:
+            track_ids = [int(track_id) for track_id in boxes.id.tolist()]
+            for coordinates, track_id in zip(boxes.xyxy.tolist(), track_ids):
+                x1, y1 = int(coordinates[0]), max(15, int(coordinates[1]) - 8)
+                center_x = (float(coordinates[0]) + float(coordinates[2])) / 2
+                foot_y = float(coordinates[3])
+                tracked_people[track_id] = (center_x, foot_y)
                 cv2.putText(
                     annotated_frame,
-                    f"FPS: {fps:.1f}",
-                    (20, 80),
+                    f"ID: {track_id}",
+                    (x1, y1),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    1,
-                    (0, 255, 0),
+                    0.6,
+                    (255, 255, 255),
                     2,
                     cv2.LINE_AA,
                 )
 
-                if display:
-                    cv2.imshow(window_name, annotated_frame)
-                    key = cv2.waitKey(1) & 0xFF
-                    if key in (ord("q"), 27):
-                        break
+        cv2.putText(
+            annotated_frame,
+            f"People: {count}",
+            (20, 40),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
+        return annotated_frame, count, tracked_people
 
-                if not display:
-                    print(f"Frame {total_frames}: People = {count}, FPS = {fps:.1f}")
-        finally:
-            capture.release()
-            if display:
-                cv2.destroyAllWindows()
-
-        if total_frames == 0:
-            raise ValueError("No frames were received from the webcam.")
-
-        return total_frames

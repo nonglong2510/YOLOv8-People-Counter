@@ -67,6 +67,7 @@
         font-size: 12px;
       }
       .nav-label { margin: 0 10px 7px; color: #8a94a6; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
       .nav { display: grid; gap: 5px; }
       .nav-item {
         display: flex;
@@ -325,6 +326,11 @@
       .session-state::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
       .session-state.scheduled { color: var(--amber); }
       .schedule-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, .8fr); gap: 18px; align-items: start; }
+      .customer-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, .8fr); gap: 18px; align-items: start; }
+      .customer-form { display: grid; gap: 13px; padding: 17px; }
+      .customer-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .customer-search { min-height: 36px; width: min(260px, 100%); padding: 0 10px; border: 1px solid #d5dce7; border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+      .customer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
       .schedule-list { display: grid; gap: 10px; padding: 14px; }
       .schedule-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; }
       .schedule-name { font-size: 12px; font-weight: 700; }
@@ -340,9 +346,34 @@
       .weekday-option { display: inline-flex; align-items: center; gap: 5px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; color: #475467; font-size: 10px; font-weight: 500; }
       .enabled-option { display: flex; align-items: center; gap: 8px; color: #475467; font-size: 11px; }
       .form-message { margin: 0; color: var(--red); font-size: 11px; line-height: 1.4; }
+      .form-message.success { color: var(--green); }
       .form-message:empty { display: none; }
+      .settings-card { max-width: 680px; }
+      .settings-field { display: grid; gap: 7px; max-width: 260px; margin: 18px 0; color: #344054; font-size: 11px; font-weight: 650; }
+      .settings-field input { width: 100%; }
       .schedule-note { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
       .inline-note { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #f1dfba; border-radius: 9px; background: #fff9ec; color: #76520c; font-size: 11px; line-height: 1.5; }
+      .report-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .report-toolbar label { color: #475467; font-size: 11px; font-weight: 650; }
+      .report-toolbar select { min-height: 36px; padding: 0 10px; border: 1px solid #d5dce7; border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+      .report-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+      .report-stat { padding: 16px; }
+      .report-stat-label { color: var(--muted); font-size: 11px; }
+      .report-stat-value { margin-top: 9px; font-size: clamp(20px, 2vw, 27px); font-weight: 750; letter-spacing: -.04em; }
+      .report-stat-unit { margin-left: 5px; color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+      .report-error { margin: 0 0 14px; color: var(--red); font-size: 12px; }
+      .traffic-legend { display: flex; flex-wrap: wrap; gap: 14px; color: #475467; font-size: 10px; }
+      .traffic-legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .traffic-legend i { width: 9px; height: 9px; border-radius: 2px; }
+      .traffic-legend .entry-key { background: var(--green); }
+      .traffic-legend .exit-key { background: #e7a43a; }
+      .traffic-chart { display: flex; min-height: 190px; align-items: stretch; gap: 8px; overflow-x: auto; padding: 12px 2px 0; }
+      .traffic-day { display: flex; min-width: 42px; flex: 1 0 42px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; color: var(--muted); font-size: 9px; }
+      .traffic-bars { display: flex; width: 100%; height: 142px; align-items: flex-end; justify-content: center; gap: 4px; border-bottom: 1px solid var(--line); }
+      .traffic-bar { width: 12px; min-height: 0; border-radius: 4px 4px 0 0; }
+      .traffic-bar.entry { background: var(--green); }
+      .traffic-bar.exit { background: #e7a43a; }
+      .overview-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; }
 
       @media (min-width: 1500px) {
         .main-area { padding-right: 44px; padding-left: 44px; }
@@ -375,7 +406,8 @@
         .summary-column { grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .system-card { grid-column: 1 / -1; }
         .video-stage { min-height: 210px; }
-        .schedule-layout { grid-template-columns: 1fr; }
+        .schedule-layout, .customer-layout { grid-template-columns: 1fr; }
+        .report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 480px) {
         .main-area { padding-right: 12px; padding-left: 12px; }
@@ -388,6 +420,7 @@
         .video-stage { min-height: 190px; }
         .camera-controls { padding: 11px 12px; }
         .button { min-height: 36px; font-size: 11px; }
+        .report-summary { grid-template-columns: 1fr; }
       }
     </style>
   </head>
@@ -407,9 +440,9 @@
         <div>
           <p class="nav-label">MENU</p>
           <nav class="nav">
-            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+            <a class="nav-item" href="#overview" data-view="overview">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-              <span>Tổng quan</span><span class="soon">Sắp ra mắt</span>
+              <span>Tổng quan</span>
             </a>
             <a class="nav-item active" href="#live" data-view="live" aria-current="page">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M7 5l1-2h8l1 2"/></svg>
@@ -423,17 +456,17 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
               <span>Lịch tự động</span>
             </a>
-            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+            <a class="nav-item" href="#reports" data-view="reports">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="M7 15l4-4 3 2 6-7"/></svg>
-              <span>Báo cáo</span><span class="soon">Sắp ra mắt</span>
+              <span>Báo cáo</span>
             </a>
-            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+            <a class="nav-item" href="#customers" data-view="customers">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0112 0v1m2-13a3 3 0 010 6m1 2a5 5 0 013 5"/></svg>
-              <span>Khách hàng &amp; ưu đãi</span><span class="soon">Sắp ra mắt</span>
+              <span>Khách hàng &amp; ưu đãi</span>
             </a>
-            <a class="nav-item upcoming" aria-disabled="true" title="Sắp ra mắt">
+            <a class="nav-item" href="#settings" data-view="settings">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 00-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 00-1.7-1l-.2.1-2.8-1.6.1-.2a1.7 1.7 0 00-.2-1.8L7.8 15v-3.2l.2-.1a1.7 1.7 0 001-1.7l-.1-.2 1.6-2.8.2.1a1.7 1.7 0 001.8-.2l.1-.1h3.2l.1.2a1.7 1.7 0 001.7 1l.2-.1 2.8 1.6-.1.2a1.7 1.7 0 00.2 1.8l.1.1V15z"/></svg>
-              <span>Cài đặt</span><span class="soon">Sắp ra mắt</span>
+              <span>Cài đặt</span>
             </a>
           </nav>
         </div>
@@ -455,6 +488,69 @@
             <span class="local-badge">Xử lý tại máy này</span>
           </div>
         </header>
+
+        <section class="view-panel" id="view-overview" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Trung tâm điều hành</div>
+              <h1>Tổng quan</h1>
+              <p class="subtitle">Tình trạng camera hiện tại, lượt qua cửa hôm nay và các phiên gần đây.</p>
+            </div>
+            <button class="button button-secondary" id="refresh-overview" type="button">Làm mới</button>
+          </section>
+          <p class="report-error" id="overview-error" role="alert" hidden></p>
+          <div class="report-summary" aria-label="Tình hình hiện tại">
+            <article class="card report-stat">
+              <div class="report-stat-label">Người trong khung hình</div>
+              <div class="report-stat-value" id="overview-people">--</div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Sức chứa hiện tại</div>
+              <div class="report-stat-value" id="overview-capacity">-- / --</div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Phiên đang ghi</div>
+              <div class="report-stat-value" id="overview-session">Chưa ghi</div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Hôm nay · lượt vào / ra</div>
+              <div class="report-stat-value" id="overview-flow">— / —</div>
+            </article>
+          </div>
+          <section class="card table-card">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Truy cập nhanh</h2>
+                <p class="card-subtitle">Mở các chức năng vận hành thường dùng.</p>
+              </div>
+            </div>
+            <div class="overview-actions">
+              <button class="button button-primary" type="button" data-go-view="live">Giám sát trực tiếp</button>
+              <button class="button button-secondary" type="button" data-go-view="sessions">Phiên giám sát</button>
+              <button class="button button-secondary" type="button" data-go-view="schedules">Lịch tự động</button>
+              <button class="button button-secondary" type="button" data-go-view="reports">Báo cáo</button>
+            </div>
+          </section>
+          <section class="card table-card" style="margin-top:16px">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Phiên gần đây</h2>
+                <p class="card-subtitle">Năm phiên mới nhất, bao gồm cả phiên mẫu nếu có.</p>
+              </div>
+              <button class="button button-secondary" id="open-session-history" type="button">Xem toàn bộ</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Phiên / thời gian</th><th>Nguồn</th><th>Trung bình</th><th>Lượt vào / ra</th><th>Trạng thái</th></tr>
+                </thead>
+                <tbody id="overview-session-rows">
+                  <tr><td class="empty-row" colspan="5">Đang tải phiên...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
 
         <div class="view-panel" id="view-live">
         <section class="page-heading" aria-labelledby="page-title">
@@ -662,6 +758,182 @@
                 </tbody>
               </table>
             </div>
+          </section>
+        </section>
+
+        <section class="view-panel" id="view-reports" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Phân tích hoạt động</div>
+              <h1>Báo cáo</h1>
+              <p class="subtitle">Tổng hợp phiên, lượt qua vạch và số người quan sát được từ dữ liệu đã lưu.</p>
+            </div>
+            <div class="page-actions">
+              <div class="report-toolbar">
+                <label for="report-days">Khoảng thời gian</label>
+                <select id="report-days">
+                  <option value="7">7 ngày</option>
+                  <option value="30">30 ngày</option>
+                  <option value="90">90 ngày</option>
+                </select>
+                <button class="button button-secondary" id="refresh-report" type="button">Làm mới</button>
+                <a class="button button-secondary" href="/api/reports/sessions.csv">Xuất CSV</a>
+              </div>
+            </div>
+          </section>
+          <p class="inline-note">Lượt vào/ra là số lần crossing qua vạch, có thể gồm nhân viên và không đồng nghĩa với số khách duy nhất. Trung bình và cao nhất được tính từ các mẫu trong phiên bắt đầu vào ngày tương ứng.</p>
+          <p class="inline-note" id="report-demo-note" hidden></p>
+          <p class="report-error" id="report-error" role="alert" hidden></p>
+          <div class="report-summary" aria-label="Tổng quan báo cáo">
+            <article class="card report-stat">
+              <div class="report-stat-label">Phiên giám sát</div>
+              <div class="report-stat-value" id="report-sessions">—</div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Lượt vào</div>
+              <div class="report-stat-value" id="report-entries">—</div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Trung bình hiện diện</div>
+              <div class="report-stat-value" id="report-average">—<span class="report-stat-unit">người</span></div>
+            </article>
+            <article class="card report-stat">
+              <div class="report-stat-label">Cao nhất</div>
+              <div class="report-stat-value" id="report-peak">—<span class="report-stat-unit">người</span></div>
+            </article>
+          </div>
+          <section class="card table-card">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Lượt qua cửa theo ngày</h2>
+                <p class="card-subtitle">Số lượt vào và ra được ghi nhận trong các phiên bắt đầu mỗi ngày.</p>
+              </div>
+              <div class="traffic-legend" aria-hidden="true">
+                <span><i class="entry-key"></i>Vào</span>
+                <span><i class="exit-key"></i>Ra</span>
+              </div>
+            </div>
+            <div class="traffic-chart" id="traffic-chart" role="img" aria-label="Biểu đồ lượt vào và ra theo ngày"></div>
+          </section>
+          <section class="card table-card" style="margin-top:16px">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Chi tiết theo ngày</h2>
+                <p class="card-subtitle">Ngày không có phiên vẫn hiển thị để đối chiếu khoảng thời gian.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Ngày</th><th>Phiên</th><th>Mẫu</th><th>Lượt vào</th><th>Lượt ra</th><th>Trung bình</th><th>Cao nhất</th></tr>
+                </thead>
+                <tbody id="report-rows">
+                  <tr><td class="empty-row" colspan="7">Đang tải báo cáo...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view-panel" id="view-customers" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Chương trình thành viên</div>
+              <h1>Khách hàng &amp; ưu đãi</h1>
+              <p class="subtitle">Ghi nhận lượt ghé bằng mã thành viên tự nguyện, độc lập với bộ đếm camera.</p>
+            </div>
+            <button class="button button-secondary" id="refresh-customers" type="button">Làm mới</button>
+          </section>
+          <p class="inline-note">Không dùng nhận diện khuôn mặt hay ID tracking để nhận dạng khách. Ưu đãi chào mừng áp dụng ở lượt đầu; ưu đãi thân thiết áp dụng ở mỗi lượt thứ 5. Xóa hồ sơ sẽ xóa cả lịch sử lượt ghé.</p>
+          <div class="customer-layout">
+            <section class="card table-card">
+              <div class="card-heading">
+                <div>
+                  <h2 class="card-title">Danh sách thành viên</h2>
+                  <p class="card-subtitle">Chỉ lưu mã thành viên và tên hiển thị tùy chọn.</p>
+                </div>
+                <form class="customer-toolbar" id="customer-search-form">
+                  <label class="sr-only" for="customer-search">Tìm mã thành viên</label>
+                  <input class="customer-search" id="customer-search" type="search" maxlength="32" placeholder="Tìm mã thành viên">
+                  <button class="button button-secondary" type="submit">Tìm</button>
+                </form>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr><th>Mã thành viên</th><th>Tên hiển thị</th><th>Lượt ghé</th><th>Lần gần nhất</th><th>Ưu đãi gần nhất</th><th>Thao tác</th></tr>
+                  </thead>
+                  <tbody id="customer-rows">
+                    <tr><td class="empty-row" colspan="6">Đang tải thành viên...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <form class="card customer-form" id="customer-form">
+              <h2 class="form-title" id="customer-form-title">Thêm thành viên</h2>
+              <input id="customer-id" type="hidden">
+              <label class="field" for="customer-code">
+                Mã thành viên
+                <input id="customer-code" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9-]{3,32}" autocomplete="off" required placeholder="Ví dụ: RM-1024">
+              </label>
+              <label class="field" for="customer-name">
+                Tên hiển thị (không bắt buộc)
+                <input id="customer-name" type="text" maxlength="50" autocomplete="off" placeholder="Có thể để trống">
+              </label>
+              <label class="enabled-option" id="customer-consent-label">
+                <input id="customer-consent" type="checkbox" required>
+                Khách đồng ý lưu mã để ghi nhận lượt ghé và ưu đãi
+              </label>
+              <p class="form-message" id="customer-message" role="status" aria-live="polite"></p>
+              <div class="button-group">
+                <button class="button button-primary" id="save-customer" type="submit">Thêm thành viên</button>
+                <button class="button button-secondary" id="cancel-customer-edit" type="button" hidden>Hủy sửa</button>
+              </div>
+            </form>
+          </div>
+          <section class="card table-card" id="customer-history" style="margin-top:16px" hidden>
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title" id="customer-history-title">Lịch sử lượt ghé</h2>
+                <p class="card-subtitle">Lượt này được ghi nhận thủ công, không tự suy ra từ camera.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Lượt</th><th>Thời gian</th><th>Ưu đãi</th></tr></thead>
+                <tbody id="customer-visit-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view-panel" id="view-settings" hidden>
+          <section class="page-heading">
+            <div>
+              <div class="eyebrow">Cấu hình hệ thống</div>
+              <h1>Cài đặt</h1>
+              <p class="subtitle">Điều chỉnh ngưỡng sức chứa dùng trong giám sát và các phiên mới.</p>
+            </div>
+          </section>
+          <section class="card table-card settings-card">
+            <div class="card-heading">
+              <div>
+                <h2 class="card-title">Sức chứa nhà hàng</h2>
+                <p class="card-subtitle">Thay đổi được lưu cho lần khởi động ứng dụng tiếp theo.</p>
+              </div>
+            </div>
+            <form id="capacity-settings-form">
+              <label class="settings-field" for="capacity-limit-input">
+                Giới hạn sức chứa (người)
+                <input id="capacity-limit-input" name="capacity_limit" type="number" min="1" step="1" value="30" required>
+              </label>
+              <p class="inline-note" id="capacity-session-note">Không thể thay đổi giới hạn khi phiên giám sát đang ghi dữ liệu.</p>
+              <p class="form-message" id="capacity-settings-message" role="status" aria-live="polite"></p>
+              <div class="button-group">
+                <button class="button button-primary" id="save-capacity-settings" type="submit">Lưu cài đặt</button>
+              </div>
+            </form>
           </section>
         </section>
 
@@ -1037,6 +1309,7 @@
           messageLabels[status.message] || label;
         updateSessionControls(status);
         updateCountingLineControls(status);
+        updateSettingsControls(status);
       }
 
       function updateSessionControls(status) {
@@ -1055,6 +1328,17 @@
           : active
             ? `Phiên thủ công #${status.active_session_id} đang ghi số liệu. Kết thúc phiên để lưu báo cáo.`
             : "Có thể kết thúc phiên đang chạy sớm; phiên đã kết thúc sẽ có trong báo cáo CSV.";
+      }
+
+      function updateSettingsControls(status) {
+        const active = status && status.active_session_id !== null
+          && status.active_session_id !== undefined;
+        const disabled = !status || active;
+        document.querySelector("#capacity-limit-input").disabled = disabled;
+        document.querySelector("#save-capacity-settings").disabled = disabled;
+        document.querySelector("#capacity-session-note").textContent = active
+          ? "Phiên đang ghi dữ liệu. Kết thúc phiên trước khi thay đổi sức chứa."
+          : "Không thể thay đổi giới hạn khi phiên giám sát đang ghi dữ liệu.";
       }
 
       function setCapacityState(status) {
@@ -1088,6 +1372,7 @@
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const status = await response.json();
           latestStatus = status;
+          updateOverviewStatus(status);
           const cameraRunning = status.running;
           document.querySelector("#people-count").textContent =
             cameraRunning ? status.people_count : "--";
@@ -1123,6 +1408,7 @@
           if (toast.dataset.source === "status") toast.hidden = true;
         } catch (error) {
           latestStatus = null;
+          updateOverviewStatus(null);
           const toast = document.querySelector("#error-toast");
           toast.textContent = `Không lấy được trạng thái hệ thống: ${error.message}`;
           toast.dataset.source = "status";
@@ -1164,6 +1450,7 @@
             running: false,
             active_session_id: null
           });
+          updateSettingsControls(null);
         }
       }
 
@@ -1215,6 +1502,32 @@
           : response;
       }
 
+      async function saveCapacitySettings(event) {
+        event.preventDefault();
+        const message = document.querySelector("#capacity-settings-message");
+        const capacityLimit = Number(document.querySelector("#capacity-limit-input").value);
+        message.className = "form-message";
+        message.textContent = "";
+        document.querySelector("#save-capacity-settings").disabled = true;
+        try {
+          const status = await apiRequest("/api/settings/capacity", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ capacity_limit: capacityLimit })
+          });
+          latestStatus = status;
+          document.querySelector("#capacity-limit-input").value = status.capacity_limit;
+          message.className = "form-message success";
+          message.textContent = "Đã lưu giới hạn sức chứa.";
+          updateSettingsControls(status);
+          await refreshStatus();
+        } catch (error) {
+          message.textContent = `Không thể lưu cài đặt: ${error.message}`;
+        } finally {
+          if (latestStatus) updateSettingsControls(latestStatus);
+        }
+      }
+
       function formatDate(value) {
         return new Intl.DateTimeFormat("vi-VN", {
           dateStyle: "short",
@@ -1232,11 +1545,165 @@
         return `${remainder} giây`;
       }
 
+      function sessionSourceLabel(session) {
+        if (session.demo_batch_id) return "Dữ liệu mẫu";
+        return session.schedule_id ? `Lịch #${session.schedule_id}` : "Thủ công";
+      }
+
       function appendCell(row, value, className = "") {
         const cell = document.createElement("td");
         cell.textContent = value;
         if (className) cell.className = className;
         row.append(cell);
+      }
+
+      function updateOverviewStatus(status) {
+        const running = Boolean(status?.running);
+        document.querySelector("#overview-people").textContent =
+          running ? String(status.people_count) : "--";
+        document.querySelector("#overview-capacity").textContent =
+          running
+            ? `${status.smoothed_people_count} / ${status.capacity_limit}`
+            : "-- / --";
+        const active = status?.active_session_id !== null
+          && status?.active_session_id !== undefined;
+        const scheduled = status?.active_schedule_id !== null
+          && status?.active_schedule_id !== undefined;
+        document.querySelector("#overview-session").textContent = active
+          ? `#${status.active_session_id} · ${scheduled ? "Theo lịch" : "Thủ công"}`
+          : "Chưa ghi";
+      }
+
+      async function refreshOverview() {
+        const errorMessage = document.querySelector("#overview-error");
+        const rows = document.querySelector("#overview-session-rows");
+        errorMessage.hidden = true;
+        try {
+          const [report, sessions] = await Promise.all([
+            apiRequest("/api/reports/summary?days=1"),
+            apiRequest("/api/sessions?limit=5")
+          ]);
+          document.querySelector("#overview-flow").textContent =
+            `${report.entry_count} / ${report.exit_count}`;
+          rows.replaceChildren();
+          if (!sessions.length) {
+            const row = rows.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 5;
+            cell.className = "empty-row";
+            cell.textContent = "Chưa có phiên giám sát.";
+            return;
+          }
+          for (const session of sessions) {
+            const row = rows.insertRow();
+            appendCell(row, `#${session.session_id} · ${formatDate(session.started_at)}`);
+            appendCell(row, sessionSourceLabel(session));
+            appendCell(
+              row,
+              session.average_people === null
+                ? "—"
+                : `${session.average_people.toFixed(1)} người`
+            );
+            appendCell(row, `${session.entry_count} / ${session.exit_count}`);
+            appendCell(row, session.ended_at ? "Đã kết thúc" : "Đang diễn ra");
+          }
+        } catch (error) {
+          errorMessage.textContent = `Không tải được dữ liệu tổng quan: ${error.message}`;
+          errorMessage.hidden = false;
+          rows.replaceChildren();
+        }
+      }
+
+      function formatReportDay(value) {
+        const [, month, day] = value.split("-");
+        return `${day}/${month}`;
+      }
+
+      function renderReport(report) {
+        document.querySelector("#report-sessions").textContent = String(report.session_count);
+        document.querySelector("#report-entries").textContent = String(report.entry_count);
+        document.querySelector("#report-average").textContent =
+          report.average_people === null ? "— người" : `${report.average_people.toFixed(1)} người`;
+        document.querySelector("#report-peak").textContent = `${report.peak_people} người`;
+        const demoNote = document.querySelector("#report-demo-note");
+        demoNote.hidden = report.demo_session_count === 0;
+        demoNote.textContent = report.demo_session_count
+          ? `Báo cáo hiện gồm ${report.demo_session_count} phiên dữ liệu mẫu cùng với các phiên thật. Dữ liệu mẫu được đánh dấu trong lịch sử và CSV.`
+          : "";
+
+        const chart = document.querySelector("#traffic-chart");
+        const rows = document.querySelector("#report-rows");
+        chart.replaceChildren();
+        rows.replaceChildren();
+        const maxCrossings = Math.max(
+          1,
+          ...report.daily.flatMap((day) => [day.entry_count, day.exit_count])
+        );
+
+        for (const day of report.daily) {
+          const label = formatReportDay(day.date);
+          const column = document.createElement("div");
+          column.className = "traffic-day";
+          column.title = `${day.date}: ${day.entry_count} lượt vào, ${day.exit_count} lượt ra`;
+          const bars = document.createElement("div");
+          bars.className = "traffic-bars";
+
+          for (const [direction, count] of [
+            ["entry", day.entry_count],
+            ["exit", day.exit_count]
+          ]) {
+            const bar = document.createElement("div");
+            bar.className = `traffic-bar ${direction}`;
+            bar.style.height = count
+              ? `${Math.max(4, Math.round(count / maxCrossings * 130))}px`
+              : "0px";
+            bar.setAttribute("aria-hidden", "true");
+            bars.append(bar);
+          }
+
+          const dateLabel = document.createElement("span");
+          dateLabel.textContent = label;
+          column.append(bars, dateLabel);
+          chart.append(column);
+
+          const row = rows.insertRow();
+          appendCell(row, day.date);
+          appendCell(row, String(day.session_count));
+          appendCell(row, String(day.demo_session_count));
+          appendCell(row, String(day.entry_count));
+          appendCell(row, String(day.exit_count));
+          appendCell(
+            row,
+            day.average_people === null ? "—" : `${day.average_people.toFixed(1)} người`
+          );
+          appendCell(row, `${day.peak_people} người`);
+        }
+      }
+
+      let reportRequestId = 0;
+      async function refreshReport() {
+        const requestId = ++reportRequestId;
+        const days = document.querySelector("#report-days").value;
+        const errorMessage = document.querySelector("#report-error");
+        errorMessage.hidden = true;
+        try {
+          const report = await apiRequest(`/api/reports/summary?days=${days}`);
+          if (requestId === reportRequestId) renderReport(report);
+        } catch (error) {
+          if (requestId !== reportRequestId) return;
+          errorMessage.textContent = `Không tải được báo cáo: ${error.message}`;
+          errorMessage.hidden = false;
+          for (const selector of [
+            "#report-sessions",
+            "#report-entries",
+            "#report-average",
+            "#report-peak"
+          ]) {
+            document.querySelector(selector).textContent = "—";
+          }
+          document.querySelector("#traffic-chart").replaceChildren();
+          document.querySelector("#report-rows").replaceChildren();
+        }
       }
 
       async function refreshSessions() {
@@ -1255,7 +1722,7 @@
           for (const session of sessions) {
             const row = rows.insertRow();
             appendCell(row, `#${session.session_id} · ${formatDate(session.started_at)}`);
-            appendCell(row, session.schedule_id ? `Lịch #${session.schedule_id}` : "Thủ công");
+            appendCell(row, sessionSourceLabel(session));
             const endTime = session.ended_at ? new Date(session.ended_at) : new Date();
             const duration = Math.max(0, (endTime - new Date(session.started_at)) / 1000);
             appendCell(row, formatDuration(duration));
@@ -1367,6 +1834,220 @@
         }
       }
 
+      function customerOfferLabel(offerType) {
+        return {
+          welcome: "Ưu đãi chào mừng",
+          loyalty: "Ưu đãi thân thiết"
+        }[offerType] || "—";
+      }
+
+      function setCustomerMessage(message, success = false) {
+        const element = document.querySelector("#customer-message");
+        element.className = success ? "form-message success" : "form-message";
+        element.textContent = message;
+      }
+
+      function resetCustomerForm() {
+        document.querySelector("#customer-form").reset();
+        document.querySelector("#customer-id").value = "";
+        document.querySelector("#customer-code").disabled = false;
+        document.querySelector("#customer-consent-label").hidden = false;
+        document.querySelector("#customer-form-title").textContent = "Thêm thành viên";
+        document.querySelector("#save-customer").textContent = "Thêm thành viên";
+        document.querySelector("#cancel-customer-edit").hidden = true;
+        setCustomerMessage("");
+      }
+
+      function renderCustomers(members) {
+        const rows = document.querySelector("#customer-rows");
+        rows.replaceChildren();
+        if (!members.length) {
+          const row = rows.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 6;
+          cell.className = "empty-row";
+          cell.textContent = "Chưa có thành viên khớp. Chỉ thêm khách đã đồng ý tham gia.";
+          return;
+        }
+
+        for (const member of members) {
+          const row = rows.insertRow();
+          appendCell(row, member.member_code);
+          appendCell(row, member.display_name || "—");
+          appendCell(row, String(member.visit_count));
+          appendCell(row, member.last_visit_at ? formatDate(member.last_visit_at) : "Chưa ghé");
+          appendCell(row, customerOfferLabel(member.last_offer_type));
+          const actionCell = row.insertCell();
+          const actions = document.createElement("div");
+          actions.className = "customer-actions";
+          for (const [action, label] of [
+            ["visit", "Ghi lượt ghé"],
+            ["history", "Lịch sử"],
+            ["edit", "Sửa tên"],
+            ["delete", "Xóa"]
+          ]) {
+            const button = document.createElement("button");
+            button.className = "button button-secondary small-button";
+            button.type = "button";
+            button.textContent = label;
+            button.dataset.customerAction = action;
+            button.dataset.memberId = String(member.member_id);
+            button.dataset.memberCode = member.member_code;
+            button.dataset.displayName = member.display_name || "";
+            actions.append(button);
+          }
+          actionCell.append(actions);
+        }
+      }
+
+      async function refreshCustomers() {
+        const rows = document.querySelector("#customer-rows");
+        const query = document.querySelector("#customer-search").value.trim();
+        const search = query ? `?query=${encodeURIComponent(query)}` : "";
+        try {
+          const members = await apiRequest(`/api/customers${search}`);
+          renderCustomers(members);
+        } catch (error) {
+          rows.replaceChildren();
+          const row = rows.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 6;
+          cell.className = "empty-row";
+          cell.textContent = `Không tải được danh sách thành viên: ${error.message}`;
+        }
+      }
+
+      async function saveCustomer(event) {
+        event.preventDefault();
+        const memberId = document.querySelector("#customer-id").value;
+        const message = document.querySelector("#customer-message");
+        const button = document.querySelector("#save-customer");
+        const displayName = document.querySelector("#customer-name").value.trim() || null;
+        const payload = memberId
+          ? { display_name: displayName }
+          : {
+              member_code: document.querySelector("#customer-code").value.trim(),
+              display_name: displayName,
+              consent: document.querySelector("#customer-consent").checked
+            };
+        message.textContent = "";
+        button.disabled = true;
+        try {
+          await apiRequest(memberId ? `/api/customers/${memberId}` : "/api/customers", {
+            method: memberId ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          resetCustomerForm();
+          await refreshCustomers();
+          setCustomerMessage(memberId ? "Đã cập nhật thành viên." : "Đã thêm thành viên.", true);
+        } catch (error) {
+          setCustomerMessage(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function recordCustomerVisit(button) {
+        button.disabled = true;
+        try {
+          const visit = await apiRequest(
+            `/api/customers/${button.dataset.memberId}/visits`,
+            { method: "POST" }
+          );
+          await refreshCustomers();
+          const offer = visit.offer_type
+            ? ` · ${customerOfferLabel(visit.offer_type)}`
+            : "";
+          setCustomerMessage(`Đã ghi nhận lượt ${visit.visit_number}${offer}.`, true);
+        } catch (error) {
+          setCustomerMessage(`Không ghi được lượt ghé: ${error.message}`);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function showCustomerVisits(memberId, memberCode) {
+        const panel = document.querySelector("#customer-history");
+        const rows = document.querySelector("#customer-visit-rows");
+        panel.hidden = false;
+        document.querySelector("#customer-history-title").textContent =
+          `Lịch sử lượt ghé · ${memberCode}`;
+        rows.replaceChildren();
+        try {
+          const visits = await apiRequest(`/api/customers/${memberId}/visits`);
+          if (!visits.length) {
+            const row = rows.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 3;
+            cell.className = "empty-row";
+            cell.textContent = "Thành viên chưa có lượt ghé được ghi nhận.";
+            return;
+          }
+          for (const visit of visits) {
+            const row = rows.insertRow();
+            appendCell(row, String(visit.visit_number));
+            appendCell(row, formatDate(visit.visited_at));
+            appendCell(row, customerOfferLabel(visit.offer_type));
+          }
+        } catch (error) {
+          const row = rows.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 3;
+          cell.className = "empty-row";
+          cell.textContent = `Không tải được lịch sử: ${error.message}`;
+        }
+      }
+
+      async function deleteCustomer(button) {
+        const memberId = button.dataset.memberId;
+        const memberCode = button.dataset.memberCode;
+        if (!window.confirm(`Xóa thành viên ${memberCode} và toàn bộ lịch sử lượt ghé?`)) return;
+        button.disabled = true;
+        try {
+          await apiRequest(`/api/customers/${memberId}`, { method: "DELETE" });
+          if (document.querySelector("#customer-id").value === memberId) resetCustomerForm();
+          document.querySelector("#customer-history").hidden = true;
+          await refreshCustomers();
+          setCustomerMessage(`Đã xóa thành viên ${memberCode} và lịch sử liên quan.`, true);
+        } catch (error) {
+          setCustomerMessage(`Không xóa được thành viên: ${error.message}`);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      document.querySelector("#customer-rows").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-customer-action]");
+        if (!button) return;
+        const memberId = button.dataset.memberId;
+        if (button.dataset.customerAction === "visit") recordCustomerVisit(button);
+        if (button.dataset.customerAction === "history") {
+          showCustomerVisits(memberId, button.dataset.memberCode);
+        }
+        if (button.dataset.customerAction === "edit") {
+          document.querySelector("#customer-id").value = memberId;
+          document.querySelector("#customer-code").value = button.dataset.memberCode;
+          document.querySelector("#customer-code").disabled = true;
+          document.querySelector("#customer-name").value = button.dataset.displayName;
+          document.querySelector("#customer-consent-label").hidden = true;
+          document.querySelector("#customer-form-title").textContent =
+            `Chỉnh sửa: ${button.dataset.memberCode}`;
+          document.querySelector("#save-customer").textContent = "Lưu thay đổi";
+          document.querySelector("#cancel-customer-edit").hidden = false;
+          setCustomerMessage("");
+        }
+        if (button.dataset.customerAction === "delete") deleteCustomer(button);
+      });
+
+      document.querySelector("#customer-form").addEventListener("submit", saveCustomer);
+      document.querySelector("#cancel-customer-edit").addEventListener("click", resetCustomerForm);
+      document.querySelector("#refresh-customers").addEventListener("click", refreshCustomers);
+      document.querySelector("#customer-search-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        refreshCustomers();
+      });
+
       function resetScheduleForm() {
         document.querySelector("#schedule-form").reset();
         document.querySelector("#schedule-id").value = "";
@@ -1443,8 +2124,18 @@
           if (selected) item.setAttribute("aria-current", "page");
           else item.removeAttribute("aria-current");
         });
+        if (view === "overview") refreshOverview();
         if (view === "sessions") refreshSessions();
         if (view === "schedules") refreshSchedules();
+        if (view === "reports") refreshReport();
+        if (view === "customers") refreshCustomers();
+        if (view === "settings") {
+          if (latestStatus) {
+            document.querySelector("#capacity-limit-input").value = latestStatus.capacity_limit;
+            updateSettingsControls(latestStatus);
+          }
+          document.querySelector("#capacity-settings-message").textContent = "";
+        }
       }
 
       document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
@@ -1456,10 +2147,20 @@
       document.querySelector("#start-session").addEventListener("click", startSession);
       document.querySelector("#end-session").addEventListener("click", endSession);
       document.querySelector("#refresh-sessions").addEventListener("click", refreshSessions);
+      document.querySelector("#refresh-overview").addEventListener("click", refreshOverview);
+      document.querySelector("#open-session-history").addEventListener("click", () => {
+        selectView("sessions");
+      });
+      document.querySelector("#refresh-report").addEventListener("click", refreshReport);
+      document.querySelector("#report-days").addEventListener("change", refreshReport);
+      document.querySelectorAll("[data-go-view]").forEach((button) => {
+        button.addEventListener("click", () => selectView(button.dataset.goView));
+      });
       document.querySelector("#refresh-schedules").addEventListener("click", refreshSchedules);
       document.querySelector("#new-schedule").addEventListener("click", resetScheduleForm);
       document.querySelector("#cancel-schedule-edit").addEventListener("click", resetScheduleForm);
       document.querySelector("#schedule-form").addEventListener("submit", saveSchedule);
+      document.querySelector("#capacity-settings-form").addEventListener("submit", saveCapacitySettings);
       refreshCountingLine();
 
       document.querySelector("#fullscreen").addEventListener("click", async () => {

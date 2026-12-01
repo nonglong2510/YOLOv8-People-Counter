@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from ai_human_detected.capacity import CapacityStatus
@@ -29,6 +29,7 @@ class SessionSummary:
     entry_count: int
     exit_count: int
     schedule_id: int | None
+    demo_batch_id: str | None
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,32 @@ class WeeklySchedule:
     end_time: time
     weekdays: tuple[int, ...]
     enabled: bool
+
+
+@dataclass(frozen=True)
+class DailyReport:
+    report_date: date
+    session_count: int
+    demo_session_count: int
+    entry_count: int
+    exit_count: int
+    sample_count: int
+    average_people: float | None
+    peak_people: int
+
+
+@dataclass(frozen=True)
+class SessionReport:
+    start_date: date
+    end_date: date
+    session_count: int
+    demo_session_count: int
+    entry_count: int
+    exit_count: int
+    sample_count: int
+    average_people: float | None
+    peak_people: int
+    daily: tuple[DailyReport, ...]
 
 
 def find_active_schedule(
@@ -122,7 +149,8 @@ class SessionStore:
                     camera_index INTEGER NOT NULL CHECK (camera_index >= 0),
                     entry_count INTEGER NOT NULL DEFAULT 0 CHECK (entry_count >= 0),
                     exit_count INTEGER NOT NULL DEFAULT 0 CHECK (exit_count >= 0),
-                    schedule_id INTEGER REFERENCES monitoring_schedules(id)
+                    schedule_id INTEGER REFERENCES monitoring_schedules(id),
+                    demo_batch_id TEXT
                 );
                 CREATE TABLE IF NOT EXISTS counting_line_config (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -158,6 +186,10 @@ class SessionStore:
                     ADD COLUMN schedule_id INTEGER REFERENCES monitoring_schedules(id)
                     """
                 )
+            if "demo_batch_id" not in session_columns:
+                connection.execute(
+                    "ALTER TABLE monitoring_sessions ADD COLUMN demo_batch_id TEXT"
+                )
             for column in ("entry_count", "exit_count"):
                 if column not in session_columns:
                     connection.execute(
@@ -185,6 +217,7 @@ class SessionStore:
         camera_index: int,
         started_at: datetime | None = None,
         schedule_id: int | None = None,
+        demo_batch_id: str | None = None,
     ) -> int:
         if type(capacity_limit) is not int or capacity_limit <= 0:
             raise ValueError("Capacity limit must be a positive integer.")
@@ -194,6 +227,12 @@ class SessionStore:
             type(schedule_id) is not int or schedule_id <= 0
         ):
             raise ValueError("Schedule ID must be a positive integer.")
+        if demo_batch_id is not None and (
+            not isinstance(demo_batch_id, str)
+            or not demo_batch_id.strip()
+            or len(demo_batch_id) > 80
+        ):
+            raise ValueError("Demo batch ID must be a non-empty string up to 80 characters.")
 
         timestamp = _format_timestamp(_utc_timestamp(started_at))
         with self._connect() as connection:
@@ -207,10 +246,16 @@ class SessionStore:
             cursor = connection.execute(
                 """
                 INSERT INTO monitoring_sessions
-                    (started_at, capacity_limit, camera_index, schedule_id)
-                VALUES (?, ?, ?, ?)
+                    (started_at, capacity_limit, camera_index, schedule_id, demo_batch_id)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (timestamp, capacity_limit, camera_index, schedule_id),
+                (
+                    timestamp,
+                    capacity_limit,
+                    camera_index,
+                    schedule_id,
+                    demo_batch_id.strip() if demo_batch_id else None,
+                ),
             )
             return int(cursor.lastrowid)
 
@@ -654,6 +699,7 @@ class SessionStore:
             entry_count=session["entry_count"],
             exit_count=session["exit_count"],
             schedule_id=session["schedule_id"],
+            demo_batch_id=session["demo_batch_id"],
         )
 
     def list_sessions(self, limit: int = 20) -> list[SessionSummary]:
@@ -665,6 +711,133 @@ class SessionStore:
                 (limit,),
             ).fetchall()
         return [self.get_summary(row["id"]) for row in rows]
+
+    def get_report(
+        self,
+        days: int = 7,
+        end_date: date | None = None,
+    ) -> SessionReport:
+        if type(days) is not int or not 1 <= days <= 365:
+            raise ValueError("Report days must be an integer from 1 to 365.")
+        if end_date is not None and type(end_date) is not date:
+            raise ValueError("Report end date must be a date.")
+
+        local_now = datetime.now().astimezone()
+        report_end = end_date or local_now.date()
+        report_start = report_end - timedelta(days=days - 1)
+        timezone_info = local_now.tzinfo
+        range_start = datetime.combine(
+            report_start,
+            time.min,
+            tzinfo=timezone_info,
+        ).astimezone(timezone.utc)
+        range_end = datetime.combine(
+            report_end + timedelta(days=1),
+            time.min,
+            tzinfo=timezone_info,
+        ).astimezone(timezone.utc)
+        start_timestamp = _format_timestamp(range_start)
+        end_timestamp = _format_timestamp(range_end)
+
+        with self._connect() as connection:
+            sessions = connection.execute(
+                """
+                SELECT date(started_at, 'localtime') AS report_date,
+                       COUNT(*) AS session_count,
+                       SUM(CASE WHEN demo_batch_id IS NOT NULL THEN 1 ELSE 0 END)
+                           AS demo_session_count,
+                       COALESCE(SUM(entry_count), 0) AS entry_count,
+                       COALESCE(SUM(exit_count), 0) AS exit_count
+                FROM monitoring_sessions
+                WHERE started_at >= ? AND started_at < ?
+                GROUP BY report_date
+                """,
+                (start_timestamp, end_timestamp),
+            ).fetchall()
+            samples = connection.execute(
+                """
+                SELECT date(s.started_at, 'localtime') AS report_date,
+                       COUNT(o.id) AS sample_count,
+                       AVG(o.people_count) AS average_people,
+                       COALESCE(MAX(o.people_count), 0) AS peak_people
+                FROM monitoring_sessions AS s
+                LEFT JOIN occupancy_samples AS o ON o.session_id = s.id
+                WHERE s.started_at >= ? AND s.started_at < ?
+                GROUP BY report_date
+                """,
+                (start_timestamp, end_timestamp),
+            ).fetchall()
+
+        rows_by_date: dict[date, dict[str, int | float | None]] = {}
+        for row in sessions:
+            row_date = date.fromisoformat(row["report_date"])
+            rows_by_date[row_date] = {
+                "session_count": row["session_count"],
+                "demo_session_count": row["demo_session_count"],
+                "entry_count": row["entry_count"],
+                "exit_count": row["exit_count"],
+                "sample_count": 0,
+                "average_people": None,
+                "peak_people": 0,
+            }
+        for row in samples:
+            row_date = date.fromisoformat(row["report_date"])
+            values = rows_by_date.setdefault(
+                row_date,
+                {
+                    "session_count": 0,
+                    "demo_session_count": 0,
+                    "entry_count": 0,
+                    "exit_count": 0,
+                    "sample_count": 0,
+                    "average_people": None,
+                    "peak_people": 0,
+                },
+            )
+            values["sample_count"] = row["sample_count"]
+            values["average_people"] = row["average_people"]
+            values["peak_people"] = row["peak_people"]
+
+        daily_reports = []
+        for offset in range(days):
+            report_date = report_start + timedelta(days=offset)
+            values = rows_by_date.get(report_date, {})
+            average = values.get("average_people")
+            daily_reports.append(
+                DailyReport(
+                    report_date=report_date,
+                    session_count=int(values.get("session_count") or 0),
+                    demo_session_count=int(values.get("demo_session_count") or 0),
+                    entry_count=int(values.get("entry_count") or 0),
+                    exit_count=int(values.get("exit_count") or 0),
+                    sample_count=int(values.get("sample_count") or 0),
+                    average_people=None if average is None else float(average),
+                    peak_people=int(values.get("peak_people") or 0),
+                )
+            )
+        daily = tuple(daily_reports)
+        total_samples = sum(item.sample_count for item in daily)
+        average_people = (
+            sum(
+                (item.average_people or 0.0) * item.sample_count
+                for item in daily
+            )
+            / total_samples
+            if total_samples
+            else None
+        )
+        return SessionReport(
+            start_date=report_start,
+            end_date=report_end,
+            session_count=sum(item.session_count for item in daily),
+            demo_session_count=sum(item.demo_session_count for item in daily),
+            entry_count=sum(item.entry_count for item in daily),
+            exit_count=sum(item.exit_count for item in daily),
+            sample_count=total_samples,
+            average_people=average_people,
+            peak_people=max((item.peak_people for item in daily), default=0),
+            daily=daily,
+        )
 
     def export_csv(self, path: Path | None = None) -> Path:
         export_path = path or self.path.with_name("session-reports.csv")
@@ -688,6 +861,7 @@ class SessionStore:
                     "entry_count",
                     "exit_count",
                     "schedule_id",
+                    "demo_batch_id",
                 )
             )
             for summary in reversed(summaries):
@@ -713,6 +887,7 @@ class SessionStore:
                         ""
                         if summary.schedule_id is None
                         else summary.schedule_id,
+                        summary.demo_batch_id or "",
                     )
                 )
         return export_path

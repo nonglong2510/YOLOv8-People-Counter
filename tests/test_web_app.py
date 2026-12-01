@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from ai_human_detected.capacity import CapacityStatus
+from ai_human_detected.customer_store import CustomerStore
 from ai_human_detected.session_store import SessionStore
 from ai_human_detected.web_app import create_web_app
 
@@ -17,6 +18,7 @@ class FakeWebMonitor:
         self.paused = False
         self.active_session_id = None
         self.active_schedule_id = None
+        self.capacity_limit = 30
 
     def start(self):
         self.running = True
@@ -38,7 +40,7 @@ class FakeWebMonitor:
             "exit_count": 0,
             "counting_line_configured": self.store.get_counting_line() is not None,
             "smoothed_people_count": 8,
-            "capacity_limit": 30,
+            "capacity_limit": self.capacity_limit,
             "capacity_status": CapacityStatus.NORMAL.value,
             "fps": 12.0,
             "processed_frames": 20,
@@ -49,6 +51,13 @@ class FakeWebMonitor:
 
     def set_paused(self, paused):
         self.paused = paused
+
+    def set_capacity_limit(self, capacity_limit):
+        if self.active_session_id is not None:
+            raise RuntimeError("Capacity cannot change during a session.")
+        if type(capacity_limit) is not int or capacity_limit <= 0:
+            raise ValueError("Capacity limit must be a positive integer.")
+        self.capacity_limit = capacity_limit
 
     def start_session(self):
         if not self.running:
@@ -79,6 +88,9 @@ class FakeWebMonitor:
 
     def list_sessions(self, limit=20):
         return self.store.list_sessions(limit)
+
+    def get_report(self, days=7):
+        return self.store.get_report(days)
 
     def list_schedules(self):
         return self.store.list_schedules()
@@ -119,8 +131,15 @@ class WebAppTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
         self.store = SessionStore(Path(self.temp_dir.name) / "sessions.sqlite3")
+        self.customer_store = CustomerStore(self.store.path)
         self.monitor = FakeWebMonitor(self.store)
-        self.client_context = TestClient(create_web_app(None, monitor=self.monitor))
+        self.client_context = TestClient(
+            create_web_app(
+                None,
+                monitor=self.monitor,
+                customer_store=self.customer_store,
+            )
+        )
         self.client = self.client_context.__enter__()
         self.addCleanup(self.client_context.__exit__, None, None, None)
 
@@ -178,6 +197,98 @@ class WebAppTests(unittest.TestCase):
         self.client.post("/api/sessions/end")
         self.assertEqual(self.client.delete("/api/counting-line").status_code, 204)
         self.assertIsNone(self.client.get("/api/counting-line").json()["line"])
+
+    def test_capacity_settings_update_and_session_guard(self):
+        response = self.client.put(
+            "/api/settings/capacity",
+            json={"capacity_limit": 45},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["capacity_limit"], 45)
+        self.assertEqual(
+            self.client.put(
+                "/api/settings/capacity",
+                json={"capacity_limit": 0},
+            ).status_code,
+            400,
+        )
+        self.client.post("/api/sessions")
+        self.assertEqual(
+            self.client.put(
+                "/api/settings/capacity",
+                json={"capacity_limit": 50},
+            ).status_code,
+            409,
+        )
+
+    def test_loyalty_members_require_consent_and_track_welcome_and_fifth_visit_offers(self):
+        no_consent = self.client.post(
+            "/api/customers",
+            json={"member_code": "rm-101", "consent": False},
+        )
+        self.assertEqual(no_consent.status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                "/api/customers",
+                json={"member_code": "invalid code", "consent": True},
+            ).status_code,
+            400,
+        )
+
+        created = self.client.post(
+            "/api/customers",
+            json={
+                "member_code": "rm-101",
+                "display_name": "  Khách quen  ",
+                "consent": True,
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        member = created.json()
+        self.assertEqual(member["member_code"], "RM-101")
+        self.assertEqual(member["display_name"], "Khách quen")
+        self.assertEqual(member["visit_count"], 0)
+        self.assertIsNotNone(member["consented_at"])
+        self.assertEqual(
+            self.client.post(
+                "/api/customers",
+                json={"member_code": "RM-101", "consent": True},
+            ).status_code,
+            409,
+        )
+
+        offers = []
+        for _ in range(5):
+            response = self.client.post(f"/api/customers/{member['member_id']}/visits")
+            self.assertEqual(response.status_code, 201)
+            offers.append(response.json()["offer_type"])
+        self.assertEqual(offers, ["welcome", None, None, None, "loyalty"])
+
+        updated = self.client.put(
+            f"/api/customers/{member['member_id']}",
+            json={"display_name": "Khách A"},
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["visit_count"], 5)
+        self.assertEqual(updated.json()["last_offer_type"], "loyalty")
+        self.assertEqual(
+            [visit["visit_number"] for visit in self.client.get(
+                f"/api/customers/{member['member_id']}/visits"
+            ).json()],
+            [5, 4, 3, 2, 1],
+        )
+        self.assertEqual(
+            self.client.get("/api/customers?query=RM-101").json()[0]["display_name"],
+            "Khách A",
+        )
+
+        deleted = self.client.delete(f"/api/customers/{member['member_id']}")
+        self.assertEqual(deleted.status_code, 204)
+        self.assertEqual(self.client.get("/api/customers").json(), [])
+        self.assertEqual(
+            self.client.get(f"/api/customers/{member['member_id']}/visits").status_code,
+            404,
+        )
 
     def test_schedule_create_update_overlap_and_delete(self):
         payload = {
@@ -256,6 +367,36 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("text/csv", response.headers["content-type"])
         self.assertIn("session_id", response.text)
         self.assertIn(str(session_id), response.text)
+
+    def test_report_summary_endpoint_validates_range_and_returns_daily_totals(self):
+        session_id = self.store.start_session(30, 0)
+        started_at = self.store.get_summary(session_id).started_at
+        self.store.record_sample(
+            session_id,
+            12,
+            30,
+            0,
+            CapacityStatus.NORMAL,
+            started_at,
+        )
+        self.store.record_crossing(session_id, "entry")
+        self.store.end_session(session_id, started_at + timedelta(seconds=1))
+
+        response = self.client.get("/api/reports/summary?days=7")
+        report = response.json()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(report["session_count"], 1)
+        self.assertEqual(report["demo_session_count"], 0)
+        self.assertEqual(report["entry_count"], 1)
+        self.assertEqual(report["exit_count"], 0)
+        self.assertEqual(report["peak_people"], 12)
+        self.assertEqual(len(report["daily"]), 7)
+        self.assertEqual(self.client.get("/api/reports/summary?days=0").status_code, 400)
+        self.assertEqual(
+            self.client.get("/api/reports/summary?days=366").status_code,
+            400,
+        )
 
     def test_scheduled_session_can_be_ended_and_exported_before_schedule_end(self):
         schedule = self.store.save_schedule(

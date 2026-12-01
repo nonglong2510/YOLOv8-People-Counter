@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ai_human_detected.capacity import CapacityStatus
+from ai_human_detected.counting import CountingLine
 from ai_human_detected.session_store import (
     SessionStore,
     find_active_schedule,
@@ -62,6 +63,8 @@ class SessionStoreTests(unittest.TestCase):
                 CapacityStatus.NORMAL,
                 self.started_at + timedelta(seconds=2),
             )
+        with self.assertRaisesRegex(ValueError, "has ended"):
+            self.store.record_crossing(session_id, "entry")
 
     def test_rejects_out_of_order_samples(self):
         session_id = self.store.start_session(30, 0, self.started_at)
@@ -99,6 +102,8 @@ class SessionStoreTests(unittest.TestCase):
 
     def test_exports_session_summary_csv(self):
         session_id = self.store.start_session(30, 0, self.started_at)
+        self.store.record_crossing(session_id, "entry")
+        self.store.record_crossing(session_id, "exit")
         self.store.record_sample(
             session_id,
             8,
@@ -118,6 +123,56 @@ class SessionStoreTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["peak_people"], "8")
         self.assertEqual(rows[0]["sample_count"], "1")
+        self.assertEqual(rows[0]["entry_count"], "1")
+        self.assertEqual(rows[0]["exit_count"], "1")
+
+    def test_report_aggregates_daily_sessions_and_fills_empty_days(self):
+        now = datetime.now().astimezone().replace(microsecond=0)
+        yesterday = now - timedelta(days=1)
+        for started_at, people_count, demo_batch_id in (
+            (yesterday, 8, "quarter-demo-test"),
+            (now, 12, None),
+        ):
+            session_id = self.store.start_session(
+                30,
+                0,
+                started_at,
+                demo_batch_id=demo_batch_id,
+            )
+            self.store.record_sample(
+                session_id,
+                people_count,
+                30,
+                0,
+                CapacityStatus.NORMAL,
+                started_at,
+            )
+            self.store.record_crossing(session_id, "entry")
+            self.store.end_session(session_id, started_at + timedelta(seconds=1))
+
+        report = self.store.get_report(days=3, end_date=now.date())
+
+        self.assertEqual(report.session_count, 2)
+        self.assertEqual(report.demo_session_count, 1)
+        self.assertEqual(report.entry_count, 2)
+        self.assertEqual(report.exit_count, 0)
+        self.assertEqual(report.sample_count, 2)
+        self.assertEqual(report.average_people, 10)
+        self.assertEqual(report.peak_people, 12)
+        self.assertEqual(len(report.daily), 3)
+        self.assertEqual(report.daily[0].session_count, 0)
+        self.assertEqual(report.daily[1].peak_people, 8)
+        self.assertEqual(report.daily[1].demo_session_count, 1)
+        self.assertEqual(report.daily[2].peak_people, 12)
+
+    def test_counting_line_configuration_round_trips_and_can_be_cleared(self):
+        line = CountingLine(0.2, 0.1, 0.8, 0.9, inside_sign=-1)
+
+        self.store.set_counting_line(line)
+
+        self.assertEqual(self.store.get_counting_line(), line)
+        self.store.set_counting_line(None)
+        self.assertIsNone(self.store.get_counting_line())
 
     def test_schedule_matches_selected_weekday_and_half_open_time_range(self):
         schedule = self.store.save_schedule(
@@ -224,6 +279,8 @@ class SessionStoreTests(unittest.TestCase):
         summary = migrated_store.get_summary(1)
 
         self.assertIsNone(summary.schedule_id)
+        self.assertEqual(summary.entry_count, 0)
+        self.assertEqual(summary.exit_count, 0)
         self.assertEqual(summary.capacity_limit, 30)
 
 
