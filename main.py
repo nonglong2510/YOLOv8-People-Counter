@@ -1,14 +1,13 @@
 import argparse
 from dataclasses import replace
 
-from ai_human_detected.app import run_webcam
 from ai_human_detected.detector import PersonDetector
-from ai_human_detected.settings import load_settings, settings_file_path, validate_settings
+from ai_human_detected.settings import load_settings, validate_settings
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Real-time human detection and counting from a webcam using YOLOv8."
+        description="Run the local restaurant people-counting web dashboard."
     )
     parser.add_argument(
         "--camera-index",
@@ -40,9 +39,16 @@ def parse_args() -> argparse.Namespace:
         help="Maximum room capacity (overrides the saved setting).",
     )
     parser.add_argument(
-        "--window-name",
-        default="YOLOv8 Human Detection",
-        help="Window title for the live webcam preview.",
+        "--interface",
+        choices=("web",),
+        default="web",
+        help="Web dashboard (the only supported interface).",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="Local port for the web dashboard.",
     )
     return parser.parse_args()
 
@@ -68,16 +74,20 @@ def main() -> None:
         confidence=settings.confidence,
         image_size=settings.image_size,
     )
-    print("Use Space to pause/resume; press 'q' or Esc to exit.")
-    frames_processed = run_webcam(
-        detector,
-        camera_index=settings.camera_index,
-        window_name=args.window_name,
-        display=True,
-        settings_path=settings_file_path(),
-        capacity_limit=settings.capacity_limit,
+    import uvicorn
+
+    from ai_human_detected.web_app import create_web_app
+
+    print(f"Open the restaurant dashboard at http://127.0.0.1:{args.port}")
+    uvicorn.run(
+        create_web_app(
+            detector,
+            camera_index=settings.camera_index,
+            capacity_limit=settings.capacity_limit,
+        ),
+        host="127.0.0.1",
+        port=args.port,
     )
-    print(f"Processed {frames_processed} webcam frames.")
 
 
 if __name__ == "__main__":

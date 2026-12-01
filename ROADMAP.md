@@ -14,14 +14,14 @@ Chuyển ứng dụng YOLOv8 hiện tại thành dashboard web theo dõi số ng
 - Nhận diện `person`, hiển thị bounding box và số người.
 - Làm mượt số đếm, trạng thái sức chứa và cảnh báo.
 - Ghi phiên thủ công hoặc theo lịch tuần, xem lịch sử, xuất CSV.
-- Giao diện OpenCV tiếp tục được giữ làm lựa chọn ổn định trong khi chuyển dần sang web.
+- Dashboard web là giao diện duy nhất; OpenCV chỉ còn dùng cho webcam và xử lý ảnh.
 
 ## Giai đoạn 1 — Dashboard web trực tiếp (đã triển khai)
 
 - FastAPI phục vụ giao diện web trên `127.0.0.1`; camera được mở một lần trong tiến trình Python.
 - Cung cấp luồng hình MJPEG, số người, FPS, trạng thái sức chứa và nút tạm dừng/tiếp tục.
-- Giữ OpenCV làm giao diện mặc định; chọn web bằng `python main.py --interface web`.
-- Bản web chưa có quản lý phiên, lịch, lịch sử, CSV hoặc nhận diện/ID khách.
+- Chạy dashboard web bằng `python main.py`; không còn chế độ giao diện desktop OpenCV.
+- Các chức năng quản lý phiên, lịch, báo cáo, đếm lượt qua vạch và thành viên được bổ sung ở các giai đoạn sau; hiện được sử dụng trên cùng dashboard web.
 
 **Điều kiện hoàn thành:** endpoint và worker camera được kiểm thử bằng camera giả; kiểm tra thực tế luồng camera trên máy trước khi demo.
 
@@ -32,6 +32,9 @@ Chuyển ứng dụng YOLOv8 hiện tại thành dashboard web theo dõi số ng
 3. Ghi mẫu số người vào SQLite trong worker webcam; tự đóng phiên khi lịch kết thúc hoặc ứng dụng dừng, đồng thời cho phép kết thúc sớm một ca theo lịch.
 4. Thêm lịch sử tối đa 20 phiên gần nhất và endpoint tải CSV toàn bộ phiên.
 5. Dùng chung một luồng webcam trong ứng dụng web; không chạy đồng thời hai giao diện với cùng camera.
+6. Trang báo cáo web tổng hợp số phiên, lượt qua vạch và trung bình/cao nhất theo ngày trong khoảng 7/30/90 ngày.
+7. Trang Tổng quan hiển thị tình trạng trực tiếp, lượt vào/ra hôm nay, phiên gần đây và lối tắt đến các chức năng.
+8. Trang Cài đặt cho phép đổi giới hạn sức chứa, lưu vào cấu hình và khóa thay đổi trong lúc phiên đang ghi.
 
 **Kiểm thử:** API phiên/lịch/CSV và monitor được kiểm thử bằng SQLite tạm, webcam giả; dữ liệu tiếp tục dùng schema SQLite đang có.
 
@@ -48,12 +51,14 @@ ID chỉ có hiệu lực trong phiên; không dùng để nhận ra một ngư�
 
 ## Giai đoạn 4 — Khuyến mãi khách mới và khách quay lại
 
-Ưu tiên QR/thẻ/mã thành viên tự nguyện hoặc tích hợp POS:
+**Đã triển khai bản tối thiểu trên web** bằng mã thành viên tự nguyện; không dùng nhận diện khuôn mặt hay ID tracking:
 
-1. Khách chủ động quét mã hoặc cung cấp mã thành viên.
-2. Liên kết lượt ghé với hồ sơ thành viên theo chính sách rõ ràng; khách không tham gia vẫn được phục vụ bình thường.
-3. Áp dụng luật khuyến mãi minh bạch dựa trên số lần ghé hoặc giao dịch, không dựa trên cảm xúc hay thuộc tính suy đoán từ khuôn mặt.
-4. Cho phép xem, sửa, rút đồng ý và xóa dữ liệu theo quy trình được xác định.
+1. Nhân viên tạo hồ sơ theo mã khách tự nguyện cung cấp; tên hiển thị không bắt buộc và không lưu số điện thoại.
+2. Nhân viên ghi nhận lượt ghé bằng mã thành viên; lượt ghé không được suy ra từ camera.
+3. Lượt đầu nhận ưu đãi chào mừng; mỗi lượt thứ 5 nhận ưu đãi thân thiết.
+4. Có thể tìm, sửa tên hiển thị, xem lịch sử hoặc xóa hồ sơ cùng toàn bộ lượt ghé.
+
+**Còn cần hoàn thiện trước khi dùng thực tế:** thay thao tác nhập mã bằng QR/thẻ hoặc tích hợp POS; xác thực nhân viên; cấu hình nội dung/giá trị ưu đãi; quy trình thông báo, rút đồng ý và thời hạn lưu dữ liệu.
 
 ## Giai đoạn 5 — Đánh giá, bảo mật và hoàn thiện
 
